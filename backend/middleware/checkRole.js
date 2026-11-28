@@ -1,6 +1,9 @@
 const checkRole = (roles) => {
     return (req, res, next) => {
-        if (!roles.includes(req.user?.userType)) {
+        const userType = req.user?.userType;
+        const role = req.user?.role;
+        const isPermitted = roles.includes(userType) || roles.includes(role);
+        if (!isPermitted) {
             return res.status(403).json({ message: 'Access denied: role not permitted' });
         }
         next();

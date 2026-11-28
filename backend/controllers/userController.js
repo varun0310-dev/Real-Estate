@@ -28,6 +28,17 @@ exports.updateProfile = async (req, res) => {
             location
         } = req.body;
 
+        const isSuperAdmin = req.user?.userType === 'superadmin' || req.user?.role === 'superadmin';
+
+        // Security enforcement: Non-superadmins cannot elevate userType or role to superadmin
+        if (!isSuperAdmin) {
+            if (userType === 'superadmin' || req.body.role === 'superadmin') {
+                return res.status(403).json({
+                    message: 'Forbidden: Cannot change userType or role to superadmin'
+                });
+            }
+        }
+
         const updateData = {
             name,
             lastname,
@@ -37,13 +48,28 @@ exports.updateProfile = async (req, res) => {
             city,
             state,
             zipCode,
-            userType,
             companyName,
             licenseNumber,
             agencyName,
             yearsOfExperience,
             specialization
         };
+
+        // Handle userType validation and assignment
+        if (userType !== undefined) {
+            if (isSuperAdmin) {
+                // If the user is already a superadmin, retain their superadmin status
+                updateData.userType = 'superadmin';
+            } else {
+                // Allow only 'buyer' or 'seller' from a user profile update request
+                if (!['buyer', 'seller'].includes(userType)) {
+                    return res.status(400).json({
+                        message: 'Invalid userType: only buyer or seller is allowed'
+                    });
+                }
+                updateData.userType = userType;
+            }
+        }
 
         if (location && typeof location === 'string') {
             try {
@@ -70,18 +96,26 @@ exports.updateProfile = async (req, res) => {
                 new: true,
                 runValidators: true
             }
-        );
+        ).select('-password -otp -otpExpiresAt -refreshToken -resetPasswordToken -resetPasswordExpiresAt');
 
         if (!updatedUser) {
             return res.status(404).json({ message: 'User not found' });
         }
 
         // Auto-assign Basic plan if user just became a seller
-        if (userType === 'seller') {
+        if (updateData.userType === 'seller' && req.user?.userType !== 'seller') {
             await assignBasicPlan(updatedUser._id);
         }
 
-        res.status(200).json({ message: 'Profile updated', user: updatedUser });
+        const safeUser = updatedUser.toObject ? updatedUser.toObject() : { ...updatedUser };
+        delete safeUser.password;
+        delete safeUser.otp;
+        delete safeUser.otpExpiresAt;
+        delete safeUser.refreshToken;
+        delete safeUser.resetPasswordToken;
+        delete safeUser.resetPasswordExpiresAt;
+
+        res.status(200).json({ message: 'Profile updated', user: safeUser });
     } catch (err) {
         console.error('Profile update error:', err.message);
         res.status(400).json({ message: 'Bad Request', error: err.message });
@@ -90,10 +124,20 @@ exports.updateProfile = async (req, res) => {
 
 exports.getMyProfile = async (req, res) => {
     try {
-        const user = await User.findById(req.user._id).select('-password');
+        const user = await User.findById(req.user._id).select(
+            '-password -otp -otpExpiresAt -refreshToken -resetPasswordToken -resetPasswordExpiresAt'
+        );
         if (!user) return res.status(404).json({ message: 'User not found' });
 
-        res.status(200).json({ user });
+        const safeUser = user.toObject ? user.toObject() : { ...user };
+        delete safeUser.password;
+        delete safeUser.otp;
+        delete safeUser.otpExpiresAt;
+        delete safeUser.refreshToken;
+        delete safeUser.resetPasswordToken;
+        delete safeUser.resetPasswordExpiresAt;
+
+        res.status(200).json({ user: safeUser });
     } catch (err) {
         res.status(500).json({ message: 'Server error' });
     }

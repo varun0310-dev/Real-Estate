@@ -4,6 +4,8 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
 const { assignBasicPlan } = require('./subscriptionController');
+const sendEmail = require('../utils/sendEmail');
+const { getPasswordResetEmail } = require('../utils/emailTemplates');
 
 exports.register = async (req, res) => {
     const { name, email, password } = req.body;
@@ -92,18 +94,27 @@ exports.forgotPassword = async (req, res) => {
 
     try {
         const user = await User.findOne({ email });
-        if (!user) return res.status(404).json({ message: 'User not found' });
+        if (!user) return res.status(404).json({ message: 'No account found with this email address.' });
 
         const token = crypto.randomBytes(32).toString('hex');
-        const expiry = Date.now() + 15 * 60 * 1000;
+        const expiry = Date.now() + 15 * 60 * 1000; // 15 minutes
 
         user.resetPasswordToken = token;
         user.resetPasswordExpiresAt = expiry;
         await user.save();
 
-        res.status(200).json({ message: 'Reset Password Link Submit on your email' });
+        // Build the reset URL and send branded email
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const resetUrl = `${frontendUrl}/reset-password/${token}`;
+
+        const { subject, html, text } = getPasswordResetEmail({ name: user.name, resetUrl });
+        await sendEmail({ to: email, subject, html, text });
+
+        console.log(`✅ Password reset email sent to: ${email}`);
+        res.status(200).json({ message: 'Password reset link sent to your email.' });
     } catch (err) {
-        res.status(500).json({ message: 'Server error' });
+        console.error('Forgot password error:', err);
+        res.status(500).json({ message: 'Server error. Please try again.' });
     }
 };
 

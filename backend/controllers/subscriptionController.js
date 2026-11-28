@@ -3,7 +3,7 @@ const User = require('../models/User');
 const Coupon = require('../models/Coupon');
 const Payment = require('../models/Payment');
 const sendEmail = require('../utils/sendEmail');
-const { getSubscriptionWelcomeEmail, getSubscriptionExpiryEmail } = require('../utils/subscriptionEmails');
+const { getSubscriptionWelcomeEmail, getSubscriptionExpiryEmail } = require('../utils/emailTemplates');
 const { getPlansMap, getPlanByKey } = require('../utils/packagePlans');
 const { validateCouponForCheckout } = require('../utils/couponValidation');
 

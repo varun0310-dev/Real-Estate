@@ -33,6 +33,7 @@ const LoginModal = ({ onClose }) => {
     const [forgotEmail, setForgotEmail] = useState('');
     const [forgotError, setForgotError] = useState('');
     const [forgotSuccess, setForgotSuccess] = useState('');
+    const [forgotLoading, setForgotLoading] = useState(false);
 
     const [googleLoading, setGoogleLoading] = useState(false);
     const googleInitialized = useRef(false);
@@ -268,18 +269,25 @@ const LoginModal = ({ onClose }) => {
 
         if (!forgotEmail.trim()) {
             setForgotError("Email is required.");
-        } else if (!emailRegex.test(forgotEmail)) {
+            return;
+        }
+        if (!emailRegex.test(forgotEmail)) {
             setForgotError("Please enter a valid email address.");
-        } else {
-            try {
-                const res = await axios.post(`${API_URL}/api/auth/forgot-password`, { email: forgotEmail });
-                if (res.status === 200) {
-                    setForgotSuccess("If this email is registered, a reset link will be sent.");
-                }
-            } catch (err) {
-                const msg = err.response?.data?.message || "Something went wrong.";
-                setForgotError(msg);
+            return;
+        }
+
+        setForgotLoading(true);
+        try {
+            const res = await axios.post(`${API_URL}/api/auth/forgot-password`, { email: forgotEmail });
+            if (res.status === 200) {
+                setForgotSuccess("If this email is registered, a reset link will be sent.");
+                setForgotEmail(''); // Reset the input field
             }
+        } catch (err) {
+            const msg = err.response?.data?.message || "Something went wrong.";
+            setForgotError(msg);
+        } finally {
+            setForgotLoading(false);
         }
     };
 
@@ -497,21 +505,37 @@ const LoginModal = ({ onClose }) => {
                             <input
                                 type="email"
                                 placeholder="Enter your email"
-                                className="w-full border border-gray-300 focus:outline-none px-3 py-2 rounded-md text-sm"
+                                className="w-full border border-gray-300 focus:outline-none focus:ring-1 focus:ring-[#4960B2] px-3 py-2 rounded-md text-sm disabled:bg-gray-100"
                                 value={forgotEmail}
                                 onChange={e => setForgotEmail(e.target.value)}
+                                disabled={forgotLoading}
                             />
                             {forgotError && <p className="text-red-500 text-xs mt-1">{forgotError}</p>}
                             {forgotSuccess && <p className="text-green-600 text-xs mt-1">{forgotSuccess}</p>}
                         </div>
-                        <button type="submit" className="w-full cursor-pointer bg-[#4960B2] text-white py-2 rounded transition">
-                            Send Reset Link
+                        <button
+                            type="submit"
+                            disabled={forgotLoading}
+                            className="w-full cursor-pointer bg-[#4960B2] hover:bg-[#3b4f98] disabled:opacity-60 disabled:cursor-not-allowed text-white py-2 rounded transition flex items-center justify-center gap-2"
+                        >
+                            {forgotLoading ? (
+                                <>
+                                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                    <span>Sending Reset Link...</span>
+                                </>
+                            ) : (
+                                'Send Reset Link'
+                            )}
                         </button>
                         <div className="text-sm text-center pt-2">
                             <button
                                 type="button"
-                                className="text-[#4960B2] hover:underline cursor-pointer "
-                                onClick={() => setActiveTab('signin')}
+                                className="text-[#4960B2] hover:underline cursor-pointer"
+                                onClick={() => {
+                                    setActiveTab('signin');
+                                    setForgotError('');
+                                    setForgotSuccess('');
+                                }}
                             >
                                 Back to Sign in
                             </button>

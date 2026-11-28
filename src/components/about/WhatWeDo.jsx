@@ -64,7 +64,7 @@ const WhatWeDo = () => (
                 What We Provide
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold text-gray-800 mt-2 mb-4">
-                Reliable Authentication Spaces for Trusted Real Estate
+                Reliable Authentication for Trusted Real Estate
             </h2>
             <p className="text-gray-600 text-base sm:text-lg">
                 Our platform is built to ensure authenticity, safety, and ease at every step of your property journey.

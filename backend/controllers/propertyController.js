@@ -66,7 +66,13 @@ exports.getAllProperties = async (req, res) => {
         }
 
         // Default to Approved properties for public view
-        let query = { propertyStatus: 'Approved' };
+        let query = {};
+        if (req.query.propertyStatus && req.query.propertyStatus !== 'all') {
+            query.propertyStatus = { $regex: new RegExp(`^${req.query.propertyStatus}$`, 'i') };
+        } else {
+            // By default, always show all Approved properties
+            query.propertyStatus = { $in: ['Approved', 'approved'] };
+        }
 
         // --- REAL ESTATE FILTERING ---
         
@@ -106,13 +112,14 @@ exports.getAllProperties = async (req, res) => {
              ];
         }
 
-        // 4. Price Range
-        const minPrice = parseFloat(req.query.minPrice);
-        const maxPrice = parseFloat(req.query.maxPrice);
-        if (!isNaN(minPrice) || !isNaN(maxPrice)) {
+        // 4. Price Range (only filter when explicitly provided)
+        const hasMin = req.query.minPrice !== undefined && req.query.minPrice !== '' && !isNaN(parseFloat(req.query.minPrice));
+        const hasMax = req.query.maxPrice !== undefined && req.query.maxPrice !== '' && !isNaN(parseFloat(req.query.maxPrice));
+
+        if (hasMin || hasMax) {
             query.price = {};
-            if (!isNaN(minPrice)) query.price.$gte = minPrice;
-            if (!isNaN(maxPrice)) query.price.$lte = maxPrice;
+            if (hasMin) query.price.$gte = parseFloat(req.query.minPrice);
+            if (hasMax) query.price.$lte = parseFloat(req.query.maxPrice);
         }
 
         // 5. Bedrooms & Bathrooms
@@ -317,5 +324,95 @@ exports.getPropertyById = async (req, res) => {
     } catch (err) {
         console.error('Error fetching property by ID:', err);
         res.status(500).json({ message: 'Server Error', error: err.message });
+    }
+};
+
+// Toggle favorite property for authenticated user (buyer)
+exports.toggleFavorite = async (req, res) => {
+    try {
+        const userId = req.user._id;
+        const { id: propertyId } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(propertyId)) {
+            return res.status(400).json({ message: 'Invalid property ID' });
+        }
+
+        const property = await Property.findById(propertyId);
+        if (!property) {
+            return res.status(404).json({ message: 'Property not found' });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+
+        const favorites = user.favorites || [];
+        const isFav = favorites.some(favId => favId.toString() === propertyId.toString());
+
+        if (isFav) {
+            await User.findByIdAndUpdate(userId, { $pull: { favorites: propertyId } });
+            return res.status(200).json({
+                message: 'Removed from favorites',
+                isFavorite: false,
+                propertyId
+            });
+        } else {
+            await User.findByIdAndUpdate(userId, { $addToSet: { favorites: propertyId } });
+            return res.status(200).json({
+                message: 'Added to favorites',
+                isFavorite: true,
+                propertyId
+            });
+        }
+    } catch (err) {
+        console.error('toggleFavorite error:', err);
+        res.status(500).json({ message: 'Server error updating favorites', error: err.message });
+    }
+};
+
+// Get all favorited properties populated for the logged in user
+exports.getMyFavorites = async (req, res) => {
+    try {
+        const userId = req.user._id;
+        const user = await User.findById(userId)
+            .populate({
+                path: 'favorites',
+                populate: [
+                    { path: 'categoryId', select: 'name' },
+                    { path: 'cityId', select: 'name' },
+                    { path: 'stateId', select: 'name' },
+                    { path: 'countryId', select: 'name' },
+                    { path: 'amenities', select: 'name' },
+                    { path: 'seller', select: 'name email companyName profileImage' }
+                ]
+            })
+            .lean();
+
+        // Filter out any properties that might have been hard-deleted
+        const favorites = (user?.favorites || []).filter(p => p && p._id);
+
+        res.status(200).json({
+            favorites,
+            count: favorites.length
+        });
+    } catch (err) {
+        console.error('getMyFavorites error:', err);
+        res.status(500).json({ message: 'Server error retrieving favorites', error: err.message });
+    }
+};
+
+// Get only array of favorite property IDs for lightweight status check
+exports.getMyFavoriteIds = async (req, res) => {
+    try {
+        const userId = req.user._id;
+        const user = await User.findById(userId).select('favorites').lean();
+        const ids = (user?.favorites || []).map(id => id.toString());
+        res.status(200).json({
+            favoriteIds: ids
+        });
+    } catch (err) {
+        console.error('getMyFavoriteIds error:', err);
+        res.status(500).json({ message: 'Server error retrieving favorite IDs', error: err.message });
     }
 };

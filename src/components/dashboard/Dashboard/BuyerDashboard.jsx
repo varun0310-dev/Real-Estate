@@ -52,7 +52,7 @@ const BuyerDashboard = ({ data, profile }) => {
             dotColor: 'bg-emerald-500',
         },
         {
-            label: 'Saved & Viewed',
+            label: 'Saved Favorites',
             value: metrics.savedFavoritesCount ?? 0,
             subtext: 'Homes on your watchlist',
             icon: <FiHeart size={18} className="text-white" />,

@@ -60,7 +60,9 @@ exports.updateUserRole = async (req, res) => {
             return res.status(400).json({ message: 'You cannot change your own role' });
         }
 
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).select(
+            '-password -otp -otpExpiresAt -resetPasswordToken -resetPasswordExpiresAt -refreshToken'
+        );
         if (!user) return res.status(404).json({ message: 'User not found' });
 
         user.userType = userType;
@@ -85,7 +87,9 @@ exports.updateUserStatus = async (req, res) => {
             return res.status(400).json({ message: 'You cannot deactivate your own account' });
         }
 
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).select(
+            '-password -otp -otpExpiresAt -resetPasswordToken -resetPasswordExpiresAt -refreshToken'
+        );
         if (!user) return res.status(404).json({ message: 'User not found' });
 
         user.status = status;
@@ -107,7 +111,9 @@ exports.deleteUser = async (req, res) => {
             return res.status(400).json({ message: 'You cannot delete your own account' });
         }
 
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).select(
+            '-password -otp -otpExpiresAt -resetPasswordToken -resetPasswordExpiresAt -refreshToken'
+        );
         if (!user) return res.status(404).json({ message: 'User not found' });
 
         if (user.userType === 'superadmin') {

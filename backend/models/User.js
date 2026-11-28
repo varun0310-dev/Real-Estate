@@ -57,9 +57,34 @@ const userSchema = new mongoose.Schema({
         }
     },
 
-    // Activity tracking
+    // Activity & Favorites tracking
     recentSearches: { type: Array, default: [] },
-    recentViews: { type: Array, default: [] }
-}, { timestamps: true });
+    recentViews: { type: Array, default: [] },
+    favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Property' }]
+}, { 
+    timestamps: true,
+    toJSON: {
+        transform: function (doc, ret) {
+            delete ret.password;
+            delete ret.otp;
+            delete ret.otpExpiresAt;
+            delete ret.refreshToken;
+            delete ret.resetPasswordToken;
+            delete ret.resetPasswordExpiresAt;
+            return ret;
+        }
+    },
+    toObject: {
+        transform: function (doc, ret) {
+            delete ret.password;
+            delete ret.otp;
+            delete ret.otpExpiresAt;
+            delete ret.refreshToken;
+            delete ret.resetPasswordToken;
+            delete ret.resetPasswordExpiresAt;
+            return ret;
+        }
+    }
+});
 
 module.exports = mongoose.model('User', userSchema);

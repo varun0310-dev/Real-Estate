@@ -18,8 +18,10 @@ dotenv.config();
     // Seed default roles and package settings after connection is ready
     const { seedDefaultRoles } = require('./controllers/roleController');
     const { seedPackageSettings } = require('./controllers/packageSettingsController');
+    const { seedDefaultBlogs } = require('./controllers/blogController');
     await seedDefaultRoles();
     await seedPackageSettings();
+    await seedDefaultBlogs();
 
     // Start subscription expiry cron
     const { startSubscriptionCron } = require('./cron/subscriptionCron');
@@ -84,11 +86,45 @@ app.use('/api/package-settings', require('./routes/packageSettingsRoutes'));
 app.use('/api/coupons', require('./routes/couponRoutes'));
 app.use('/api/payments', require('./routes/paymentRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
+app.use('/api/blogs', require('./routes/blogRoutes'));
+app.use('/api/newsletter', require('./routes/newsletterRoutes'));
+console.log('Newsletter routes registered');
+console.log('Blog routes registered');
 console.log('Coupon & payment routes registered');
 console.log('Amenity routes registered');
 console.log('Category routes registered');
 console.log('Settings routes registered');
 console.log('Role & Admin routes registered');
+
+// Global error handling middleware (handles Multer errors, file type/size validation, and JSON parsing/route errors)
+const multer = require('multer');
+app.use((err, req, res, next) => {
+    if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ 
+                message: 'File size limit exceeded. Please upload files within the allowed size limit (up to 5MB for images, 50MB for videos).' 
+            });
+        }
+        if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') {
+            return res.status(400).json({ 
+                message: 'Too many files uploaded or unexpected file field. Please check your upload limits.' 
+            });
+        }
+        return res.status(400).json({ 
+            message: `Upload error: ${err.message}` 
+        });
+    }
+
+    if (err && err.message) {
+        // Validation / custom file filter errors
+        if (err.message.includes('Invalid file type') || err.message.includes('Only image files') || err.message.includes('allowed') || err.message.includes('File size')) {
+            return res.status(400).json({ message: err.message });
+        }
+        return res.status(err.status || 400).json({ message: err.message });
+    }
+
+    return res.status(500).json({ message: 'Internal server error' });
+});
 
 // Seed default roles
 // Seeding moved to async init above

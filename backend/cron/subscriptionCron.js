@@ -2,7 +2,7 @@ const cron = require('node-cron');
 const Subscription = require('../models/Subscription');
 const User = require('../models/User');
 const sendEmail = require('../utils/sendEmail');
-const { getSubscriptionExpiryEmail } = require('../utils/subscriptionEmails');
+const { getSubscriptionExpiryEmail } = require('../utils/emailTemplates');
 const { getPlanByKey } = require('../utils/packagePlans');
 
 /**

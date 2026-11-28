@@ -8,12 +8,11 @@ const PropertiesMainComp = () => {
     const urlLocation = searchParams.get('location') || '';
     const urlCityId = searchParams.get('cityId') || 'all';
 
-    // Pendings filters being edited in the sidebar
+    // Pending filters being edited in the sidebar
     const [filters, setFilters] = useState({
         query: '',
         status: 'all',
         propertyTypes: ['all'],
-        price: [0, 1000000],
         minPrice: '',
         maxPrice: '',
         bedrooms: 'any',
@@ -53,7 +52,6 @@ const PropertiesMainComp = () => {
             query: '',
             status: 'all',
             propertyTypes: ['all'],
-            price: [0, 1000000],
             minPrice: '',
             maxPrice: '',
             bedrooms: 'any',

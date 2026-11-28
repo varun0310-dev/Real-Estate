@@ -3,46 +3,45 @@ import { Link } from "react-router-dom";
 import { FiMessageSquare, FiArrowRight } from "react-icons/fi";
 import { API_URL } from "../../../config";
 
-const defaultMessages = [
-  {
-    name: "James Benny",
-    message: "Hey, Let me know if you're still available...",
-    img: "https://randomuser.me/api/portraits/men/32.jpg",
-  },
-  {
-    name: "William Chynita",
-    message: "Okay thanks",
-    img: "https://randomuser.me/api/portraits/men/33.jpg",
-  },
-  {
-    name: "Henry David",
-    message: "Alright I'll get back to you ASAP",
-    img: "https://randomuser.me/api/portraits/men/34.jpg",
-  },
-  {
-    name: "Charlotte Flair",
-    message: "Sounds good buddy",
-    img: "https://randomuser.me/api/portraits/women/35.jpg",
-  },
-];
-
 const RecentMessages = ({ messages = [], title = "Recent Messages", viewAllLink = "/dashboard/messages" }) => {
-  // If backend provided messages, normalize them
-  const formattedMessages = messages && messages.length > 0 ? messages.map((m) => {
-    const sender = m.buyerId || m.sellerId || {};
+  // Normalize real backend messages only — strictly no dummy or static fallbacks
+  const formattedMessages = Array.isArray(messages) && messages.length > 0 ? messages.map((m) => {
+    const buyer = m.buyerId || {};
+    const seller = m.sellerId || {};
+    const sender = buyer.name ? buyer : (seller.name ? seller : {});
+    const otherParty = buyer.name && (seller.name || seller.companyName) ? (seller.name || seller.companyName) : null;
+
     const avatar = sender.profileImage
       ? (sender.profileImage.startsWith('http') ? sender.profileImage : `${API_URL}/${sender.profileImage.replace(/^\/+/, '')}`)
       : `https://ui-avatars.com/api/?name=${encodeURIComponent(sender.name || 'User')}&background=4960B2&color=fff`;
 
+    // Format readable or relative timestamp
+    let formattedTime = 'Recently';
+    if (m.lastMessageAt || m.updatedAt) {
+      const d = new Date(m.lastMessageAt || m.updatedAt);
+      const now = new Date();
+      const diffMs = now - d;
+      const diffMin = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMin / 60);
+      const diffDays = Math.floor(diffHours / 24);
+
+      if (diffMin < 2) formattedTime = 'Just now';
+      else if (diffMin < 60) formattedTime = `${diffMin}m ago`;
+      else if (diffHours < 24) formattedTime = `${diffHours}h ago`;
+      else if (diffDays === 1) formattedTime = 'Yesterday';
+      else formattedTime = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
     return {
       id: m._id,
-      name: sender.name || sender.companyName || 'Anonymous',
-      message: m.lastMessage || m.propertyId?.title || 'Inquired about your property',
+      name: sender.name || sender.companyName || 'Anonymous User',
+      otherParty,
+      message: m.lastMessage || 'Property inquiry conversation',
       img: avatar,
-      time: m.lastMessageAt ? new Date(m.lastMessageAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Recently',
+      time: formattedTime,
       propertyTitle: m.propertyId?.title,
     };
-  }) : defaultMessages;
+  }) : [];
 
   return (
     <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
@@ -57,13 +56,13 @@ const RecentMessages = ({ messages = [], title = "Recent Messages", viewAllLink 
       </div>
 
       <div className="space-y-3">
-        {formattedMessages.slice(0, 4).map((msg, idx) => (
+        {formattedMessages.slice(0, 5).map((msg, idx) => (
           <Link
             key={msg.id || idx}
             to={viewAllLink}
             className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-gray-50 transition group"
           >
-            <div className="relative">
+            <div className="relative shrink-0">
               <img
                 src={msg.img}
                 alt={msg.name}
@@ -77,9 +76,16 @@ const RecentMessages = ({ messages = [], title = "Recent Messages", viewAllLink 
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
-                <p className="font-semibold text-xs text-gray-900 group-hover:text-[#4960B2] truncate transition">
-                  {msg.name}
-                </p>
+                <div className="flex items-center gap-1.5 truncate">
+                  <p className="font-semibold text-xs text-gray-900 group-hover:text-[#4960B2] truncate transition">
+                    {msg.name}
+                  </p>
+                  {msg.otherParty && (
+                    <span className="text-[10px] text-gray-400 font-normal shrink-0">
+                      &rarr; {msg.otherParty}
+                    </span>
+                  )}
+                </div>
                 {msg.time && (
                   <span className="text-[10px] text-gray-400 font-medium ml-2 shrink-0">
                     {msg.time}
@@ -97,9 +103,14 @@ const RecentMessages = ({ messages = [], title = "Recent Messages", viewAllLink 
         ))}
 
         {formattedMessages.length === 0 && (
-          <div className="text-center py-6 text-gray-400 text-xs">
-            <FiMessageSquare className="mx-auto mb-2 text-gray-300" size={24} />
-            No recent messages found.
+          <div className="text-center py-8 px-4">
+            <div className="w-12 h-12 rounded-full bg-blue-50 text-[#4960B2] flex items-center justify-center mx-auto mb-3">
+              <FiMessageSquare size={22} />
+            </div>
+            <p className="font-semibold text-xs text-gray-700 mb-1">No conversations right now</p>
+            <p className="text-[11px] text-gray-400 max-w-xs mx-auto">
+              Real conversations between buyers and sellers will appear here once inquiries are sent.
+            </p>
           </div>
         )}
       </div>

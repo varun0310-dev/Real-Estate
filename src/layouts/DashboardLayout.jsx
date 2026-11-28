@@ -13,6 +13,9 @@ const SUPERADMIN_ONLY_ROUTES = [
   '/dashboard/subscriptions',
   '/dashboard/coupons',
   '/dashboard/conversations',
+  '/dashboard/blogs',
+  '/dashboard/contacts',
+  '/dashboard/subscribers',
 ];
 
 const SELLER_ONLY_ROUTES = [

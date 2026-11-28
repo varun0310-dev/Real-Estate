@@ -136,8 +136,8 @@ exports.getDashboardStats = async (req, res) => {
                 .lean();
 
             // Recent Conversations
-            const recentConversations = await Conversation.find({ isDeleted: false })
-                .sort({ lastMessageAt: -1 })
+            const recentConversations = await Conversation.find({ isDeleted: { $ne: true } })
+                .sort({ lastMessageAt: -1, updatedAt: -1 })
                 .limit(5)
                 .populate('buyerId', 'name email profileImage')
                 .populate('sellerId', 'name email companyName profileImage')
@@ -193,8 +193,8 @@ exports.getDashboardStats = async (req, res) => {
                 .populate('cityId', 'name')
                 .lean();
 
-            const recentMessages = await Conversation.find({ sellerId: userId, isDeleted: false })
-                .sort({ lastMessageAt: -1 })
+            const recentMessages = await Conversation.find({ sellerId: userId, isDeleted: { $ne: true } })
+                .sort({ lastMessageAt: -1, updatedAt: -1 })
                 .limit(5)
                 .populate('buyerId', 'name email profileImage')
                 .populate('propertyId', 'title price images')
@@ -257,8 +257,8 @@ exports.getDashboardStats = async (req, res) => {
             Conversation.countDocuments({ buyerId: userId, isDeleted: false })
         ]);
 
-        const recentMessages = await Conversation.find({ buyerId: userId, isDeleted: false })
-            .sort({ lastMessageAt: -1 })
+        const recentMessages = await Conversation.find({ buyerId: userId, isDeleted: { $ne: true } })
+            .sort({ lastMessageAt: -1, updatedAt: -1 })
             .limit(5)
             .populate('sellerId', 'name email companyName profileImage')
             .populate('propertyId', 'title price images address propertyType')
@@ -287,14 +287,14 @@ exports.getDashboardStats = async (req, res) => {
             })
         );
 
-        const user = await User.findById(userId).select('recentSearches recentViews').lean();
+        const user = await User.findById(userId).select('recentSearches recentViews favorites').lean();
 
         return res.status(200).json({
             role: 'buyer',
             metrics: {
                 totalAvailableProperties,
                 myInquiriesCount,
-                savedFavoritesCount: (user?.recentViews?.length || 0),
+                savedFavoritesCount: (user?.favorites?.length || 0),
                 categoriesCount: categories.length,
             },
             categoryCounts,

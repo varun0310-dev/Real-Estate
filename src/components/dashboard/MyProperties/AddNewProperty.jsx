@@ -733,28 +733,31 @@ const AddNewProperty = ({ onBack, propertyToEdit }) => {
                             <input 
                                 type="file" 
                                 multiple 
-                                accept="image/*,video/mp4,video/webm,video/quicktime" 
+                                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,.mov,.mp4,.webm" 
                                 onChange={async (e) => {
                                     if(e.target.files && e.target.files.length > 0) {
                                         const files = Array.from(e.target.files);
                                         const validFiles = [];
                                         
                                         for (const file of files) {
-                                            const isVideo = file.type.startsWith('video/');
-                                            const isImage = file.type.startsWith('image/');
+                                            const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+                                            const isImage = file.type.startsWith('image/') || ['.jpg', '.jpeg', '.png', '.webp'].includes(ext);
+                                            const isVideo = file.type.startsWith('video/') || ['.mp4', '.webm', '.mov', '.avi'].includes(ext);
                                             
                                             if (!isVideo && !isImage) {
-                                                toast.error(`${file.name} is not a valid image or video.`);
+                                                toast.error(`"${file.name}" is not a valid format. Only JPG, PNG, WEBP images and MP4, WEBM, MOV videos are allowed.`);
                                                 continue;
                                             }
                                             
                                             if (isImage && file.size > 5 * 1024 * 1024) {
-                                                toast.error(`Image ${file.name} exceeds 5MB size limit.`);
+                                                const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+                                                toast.error(`Image "${file.name}" (${sizeMB}MB) exceeds the 5MB size limit. Please upload an image under 5MB.`);
                                                 continue;
                                             }
                                             
                                             if (isVideo && file.size > 50 * 1024 * 1024) {
-                                                toast.error(`Video ${file.name} exceeds 50MB size limit.`);
+                                                const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+                                                toast.error(`Video "${file.name}" (${sizeMB}MB) exceeds the 50MB size limit.`);
                                                 continue;
                                             }
                                             
@@ -765,6 +768,7 @@ const AddNewProperty = ({ onBack, propertyToEdit }) => {
                                             const fd = new FormData();
                                             validFiles.forEach(f => fd.append('images', f));
                                             
+                                            const toastId = toast.loading(`Uploading ${validFiles.length} file${validFiles.length > 1 ? 's' : ''}...`);
                                             try {
                                                 const res = await axios.post(`${API_URL}/api/properties/upload`, fd, {
                                                     headers: { 
@@ -773,10 +777,11 @@ const AddNewProperty = ({ onBack, propertyToEdit }) => {
                                                 });
                                                 if(res.data && res.data.images) {
                                                     setMediaFiles(prev => [...prev, ...validFiles]);
-                                                    toast.success('Images uploaded to server');
+                                                    toast.success(res.data.message || 'Media uploaded successfully', { id: toastId });
                                                 }
                                             } catch(err) {
-                                                toast.error('Failed to upload images');
+                                                const errorMsg = err.response?.data?.message || err.message || 'Failed to upload media';
+                                                toast.error(errorMsg, { id: toastId });
                                             }
                                         }
                                         e.target.value = ''; // Reset input to allow adding the same file again if needed

@@ -42,11 +42,29 @@ import ManageSubscriptions from "../pages/dashboard/ManageSubscriptions";
 import About from "../pages/About";
 import PricingPage from "../pages/PricingPage";
 import CheckoutConsent from "../pages/CheckoutConsent";
+import TermsAndConditions from "../pages/TermsAndConditions";
+import PrivacyPolicy from "../pages/PrivacyPolicy";
+import Blog from "../pages/Blog";
+import ManageBlogs from "../pages/dashboard/ManageBlogs";
+import ManageContacts from "../pages/dashboard/ManageContacts";
+import ManageSubscribers from "../pages/dashboard/ManageSubscribers";
+import Unsubscribe from "../pages/Unsubscribe";
+import NotFound from "../pages/NotFound";
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 function LayoutWrapper({ children }) {
   const location = useLocation();
   const hideLayoutPaths = ["/login", "/register", "/forgot-password"];
-  const shouldHideLayout = hideLayoutPaths.includes(location.pathname);
+  const shouldHideLayout =
+    hideLayoutPaths.includes(location.pathname) ||
+    location.pathname.startsWith("/reset-password");
 
   const [currentUser, setCurrentUser] = useState(null);
 
@@ -76,6 +94,7 @@ function LayoutWrapper({ children }) {
 export default function AppRoutes() {
   return (
     <Router>
+      <ScrollToTop />
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<LayoutWrapper> <Home /></LayoutWrapper>} />
@@ -92,6 +111,13 @@ export default function AppRoutes() {
         <Route path="/messages" element={<LayoutWrapper><MessagesPage /></LayoutWrapper>} />
         <Route path="/pricing" element={<LayoutWrapper><PricingPage /></LayoutWrapper>} />
         <Route path="/pricing/checkout" element={<LayoutWrapper><CheckoutConsent /></LayoutWrapper>} />
+        <Route path="/terms-and-conditions" element={<LayoutWrapper><TermsAndConditions /></LayoutWrapper>} />
+        <Route path="/terms" element={<LayoutWrapper><TermsAndConditions /></LayoutWrapper>} />
+        <Route path="/privacy-policy" element={<LayoutWrapper><PrivacyPolicy /></LayoutWrapper>} />
+        <Route path="/privacy" element={<LayoutWrapper><PrivacyPolicy /></LayoutWrapper>} />
+        <Route path="/blog" element={<LayoutWrapper><Blog /></LayoutWrapper>} />
+        <Route path="/blogs" element={<LayoutWrapper><Blog /></LayoutWrapper>} />
+        <Route path="/unsubscribe" element={<LayoutWrapper><Unsubscribe /></LayoutWrapper>} />
 
         {/* Dashboard Routes with Nested Navigation */}
         <Route path="/dashboard" element={<DashboardLayout />}>
@@ -111,7 +137,14 @@ export default function AppRoutes() {
           <Route path="manage-roles" element={<ManageRoles />} />
           <Route path="conversations" element={<ManageConversations />} />
           <Route path="coupons" element={<ManageCoupons />} />
+          <Route path="blogs" element={<ManageBlogs />} />
+          <Route path="contacts" element={<ManageContacts />} />
+          <Route path="subscribers" element={<ManageSubscribers />} />
+          <Route path="*" element={<NotFound isDashboard={true} />} />
         </Route>
+
+        {/* 404 Catch-All for unknown URLs */}
+        <Route path="*" element={<LayoutWrapper><NotFound /></LayoutWrapper>} />
       </Routes>
     </Router>
   );

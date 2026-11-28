@@ -4,6 +4,76 @@ import axios from 'axios';
 import { API_URL } from '../../config';
 import { saveRecentSearch } from '../../hooks/useRecentActivity';
 
+const PRICE_STEPS = [
+    { value: '25000', label: '₹25K' },
+    { value: '50000', label: '₹50K' },
+    { value: '100000', label: '₹1 L' },
+    { value: '250000', label: '₹2.5 L' },
+    { value: '500000', label: '₹5 L' },
+    { value: '1000000', label: '₹10 L' },
+    { value: '2500000', label: '₹25 L' },
+    { value: '5000000', label: '₹50 L' },
+    { value: '10000000', label: '₹1 Cr' },
+    { value: '25000000', label: '₹2.5 Cr' },
+    { value: '50000000', label: '₹5 Cr' },
+    { value: '100000000', label: '₹10 Cr' },
+    { value: '250000000', label: '₹25 Cr' },
+    { value: '500000000', label: '₹50 Cr' },
+    { value: '', label: 'No Limit' }
+];
+
+const PRICE_PRESETS = [
+    { label: 'All (No Limit)', min: '', max: '' },
+    { label: '< ₹50 L', min: '', max: '5000000' },
+    { label: '₹50 L – ₹1 Cr', min: '5000000', max: '10000000' },
+    { label: '₹1 Cr – ₹5 Cr', min: '10000000', max: '50000000' },
+    { label: '₹5 Cr+', min: '50000000', max: '' },
+];
+
+const formatPriceBadge = (amount) => {
+    if (!amount && amount !== 0) return '';
+    const num = Number(amount);
+    if (isNaN(num)) return '';
+    if (num >= 10000000) {
+        const cr = num / 10000000;
+        return `₹${cr % 1 === 0 ? cr : cr.toFixed(2)} Cr`;
+    }
+    if (num >= 100000) {
+        const l = num / 100000;
+        return `₹${l % 1 === 0 ? l : l.toFixed(1)} Lakh`;
+    }
+    if (num >= 1000) {
+        return `₹${(num / 1000).toFixed(0)}k`;
+    }
+    return `₹${num.toLocaleString('en-IN')}`;
+};
+
+const getPriceRangeLabel = (min, max) => {
+    if (!min && !max) return 'All Budgets (No Limit)';
+    if (min && !max) return `${formatPriceBadge(min)} & above (No Limit)`;
+    if (!min && max) return `Up to ${formatPriceBadge(max)}`;
+    return `${formatPriceBadge(min)} – ${formatPriceBadge(max)}`;
+};
+
+const getSliderIndex = (maxPrice) => {
+    if (!maxPrice && maxPrice !== 0) return PRICE_STEPS.length - 1;
+    const num = Number(maxPrice);
+    if (isNaN(num)) return PRICE_STEPS.length - 1;
+    let closestIdx = PRICE_STEPS.length - 1;
+    let minDiff = Infinity;
+    PRICE_STEPS.forEach((step, idx) => {
+        if (step.value === '') return;
+        const diff = Math.abs(Number(step.value) - num);
+        if (diff < minDiff) {
+            minDiff = diff;
+            closestIdx = idx;
+        }
+    });
+    const maxStepVal = Number(PRICE_STEPS[PRICE_STEPS.length - 2].value);
+    if (num > maxStepVal) return PRICE_STEPS.length - 1;
+    return closestIdx;
+};
+
 const FilterSection = ({ filters, setFilters, onSearch, onReset }) => {
     const [localQuery, setLocalQuery] = useState(filters.query);
     const [categories, setCategories] = useState([]);
@@ -181,37 +251,86 @@ const FilterSection = ({ filters, setFilters, onSearch, onReset }) => {
             </div>
 
             <div className="mb-6">
-                <label className="block mb-2 font-semibold">Price Range</label>
-                <input
-                    type="range"
-                    className="w-full accent-[#4960B2] cursor-pointer mb-2"
-                    min="0"
-                    max="1000000"
-                    step="5000"
-                    value={filters.price[1]}
-                    onChange={(e) => setFilters({ ...filters, price: [filters.price[0], parseInt(e.target.value)], maxPrice: e.target.value })}
-                />
-                <div className="flex items-center justify-between gap-2 mt-2">
+                <div className="flex items-center justify-between mb-1.5">
+                    <label className="font-semibold text-gray-800">Price Range</label>
+                    {(filters.minPrice || filters.maxPrice) && (
+                        <button
+                            type="button"
+                            onClick={() => setFilters(prev => ({ ...prev, minPrice: '', maxPrice: '' }))}
+                            className="text-xs text-[#4960B2] hover:underline font-semibold cursor-pointer"
+                        >
+                            Reset
+                        </button>
+                    )}
+                </div>
+                <div className="mb-3">
+                    <span className="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-md bg-[#4960B2]/10 text-[#4960B2]">
+                        {getPriceRangeLabel(filters.minPrice, filters.maxPrice)}
+                    </span>
+                </div>
+
+                <div className="space-y-1 mb-3">
+                    <div className="flex justify-between text-[11px] text-gray-400 font-medium">
+                        <span>₹0</span>
+                        <span>Max: {filters.maxPrice ? formatPriceBadge(filters.maxPrice) : 'No Limit'}</span>
+                    </div>
+                    <input
+                        type="range"
+                        className="w-full accent-[#4960B2] cursor-pointer"
+                        min="0"
+                        max={PRICE_STEPS.length - 1}
+                        step="1"
+                        value={getSliderIndex(filters.maxPrice)}
+                        onChange={(e) => {
+                            const idx = parseInt(e.target.value);
+                            setFilters(prev => ({ ...prev, maxPrice: PRICE_STEPS[idx].value }));
+                        }}
+                    />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 mb-3">
                     <div className="relative w-1/2">
-                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-500">₹</span>
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
                         <input
                             type="number"
-                            placeholder="Min."
-                            value={filters.minPrice}
-                            onChange={(e) => setFilters({ ...filters, minPrice: e.target.value, price: [parseInt(e.target.value) || 0, filters.price[1]] })}
-                            className="w-full pl-6 pr-2 py-1.5 border rounded-md outline-none"
+                            placeholder="Min Price"
+                            value={filters.minPrice || ''}
+                            onChange={(e) => setFilters(prev => ({ ...prev, minPrice: e.target.value }))}
+                            className="w-full pl-6 pr-2 py-1.5 border rounded-lg text-xs outline-none focus:border-[#4960B2] focus:ring-1 focus:ring-[#4960B2]"
                         />
                     </div>
+                    <span className="text-gray-400 text-xs font-semibold">–</span>
                     <div className="relative w-1/2">
-                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-500">₹</span>
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
                         <input
                             type="number"
-                            placeholder="Max."
-                            value={filters.maxPrice}
-                            onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value, price: [filters.price[0], parseInt(e.target.value) || 1000000] })}
-                            className="w-full pl-6 pr-2 py-1.5 border rounded-md outline-none"
+                            placeholder="Max (No Limit)"
+                            value={filters.maxPrice || ''}
+                            onChange={(e) => setFilters(prev => ({ ...prev, maxPrice: e.target.value }))}
+                            className="w-full pl-6 pr-2 py-1.5 border rounded-lg text-xs outline-none focus:border-[#4960B2] focus:ring-1 focus:ring-[#4960B2]"
                         />
                     </div>
+                </div>
+
+                {/* Quick Budget Chips */}
+                <div className="flex gap-1.5 flex-wrap">
+                    {PRICE_PRESETS.map((preset) => {
+                        const isActive = (filters.minPrice || '') === preset.min && (filters.maxPrice || '') === preset.max;
+                        return (
+                            <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => setFilters(prev => ({ ...prev, minPrice: preset.min, maxPrice: preset.max }))}
+                                className={`text-[11px] px-2.5 py-1 rounded-full border transition-all cursor-pointer font-medium ${
+                                    isActive
+                                        ? 'bg-[#4960B2] text-white border-[#4960B2]'
+                                        : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-[#4960B2] hover:text-[#4960B2]'
+                                }`}
+                            >
+                                {preset.label}
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
 

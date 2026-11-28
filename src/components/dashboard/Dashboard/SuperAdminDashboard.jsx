@@ -228,6 +228,12 @@ const SuperAdminDashboard = ({ data, profile }) => {
                                     </div>
                                 );
                             })}
+
+                            {recentUsers.length === 0 && (
+                                <div className="text-center py-6 text-gray-400 text-xs">
+                                    No recent users found.
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

@@ -109,6 +109,29 @@ const NavIcon = ({ name, isActive }) => {
       </svg>
     ),
 
+    Blogs: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M19 20H5C3.89543 20 3 19.1046 3 18V6C3 4.89543 3.89543 4 5 4H19C20.1046 4 21 4.89543 21 6V18C21 19.1046 20.1046 20 19 20Z" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M7 8H17" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M7 12H17" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M7 16H13" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+
+    "Contact Messages": (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M4 4H20C21.1 4 22 4.9 22 6V18C22 19.1 21.1 20 20 20H4C2.9 20 2 19.1 2 18V6C2 4.9 2.9 4 4 4Z" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M22 6L12 13L2 6" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+
+    "Newsletter Subscribers": (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M18 8A6 6 0 0 0 6 8C6 15 3 17 3 17H21S18 15 18 8Z" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M13.73 21A2 2 0 0 1 10.27 21" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+
     Logout: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
         <path d="M9 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3H9" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -149,6 +172,9 @@ const navItems = [
   { name: "My Favorites", path: "/dashboard/favorites" },
   { name: "Conversations", path: "/dashboard/conversations", superadminOnly: true },
   { name: "Coupon Management", path: "/dashboard/coupons", superadminOnly: true },
+  { name: "Blogs", path: "/dashboard/blogs", superadminOnly: true },
+  { name: "Contact Messages", path: "/dashboard/contacts", superadminOnly: true },
+  { name: "Newsletter Subscribers", path: "/dashboard/subscribers", superadminOnly: true },
   { name: "Settings", path: "/dashboard/settings" },
   { name: "My Profile", path: "/dashboard/profile" },
   { name: "Logout", path: "/login" },

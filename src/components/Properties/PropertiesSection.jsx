@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiHeart, FiMapPin, FiHome, FiMaximize } from 'react-icons/fi';
+import { FaHeart } from 'react-icons/fa';
 import { LuBed, LuBath } from 'react-icons/lu';
 import axios from 'axios';
+import toast from 'react-hot-toast';
 import { API_URL } from '../../config';
 import { saveRecentView } from '../../hooks/useRecentActivity';
 
@@ -22,33 +24,152 @@ const PropertiesSection = ({ filters }) => {
     const [sortBy, setSortBy] = useState('newest');
     const [view, setView] = useState('grid');
     const [loading, setLoading] = useState(true);
+    const [isBuyer, setIsBuyer] = useState(false);
+    const [favoriteIds, setFavoriteIds] = useState(new Set());
     const itemsPerPage = 10;
+
+    // Check if logged-in user is a Buyer and load their favorites
+    useEffect(() => {
+        const checkBuyerAuth = async () => {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                setIsBuyer(false);
+                setFavoriteIds(new Set());
+                return;
+            }
+
+            try {
+                const res = await axios.get(`${API_URL}/api/profile/me`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                const user = res.data?.user;
+                const buyerStatus = (user?.userType === 'buyer');
+                setIsBuyer(buyerStatus);
+
+                if (buyerStatus) {
+                    const favRes = await axios.get(`${API_URL}/api/properties/favorite-ids`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    setFavoriteIds(new Set(favRes.data?.favoriteIds || []));
+                }
+            } catch (err) {
+                console.error('Error verifying buyer status:', err);
+                setIsBuyer(false);
+                setFavoriteIds(new Set());
+            }
+        };
+
+        checkBuyerAuth();
+
+        const handleFavoritesSync = () => {
+            const token = localStorage.getItem('token');
+            if (token) {
+                axios.get(`${API_URL}/api/properties/favorite-ids`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                }).then(res => {
+                    setFavoriteIds(new Set(res.data?.favoriteIds || []));
+                }).catch(() => {});
+            }
+        };
+
+        window.addEventListener('favoritesUpdated', handleFavoritesSync);
+        return () => window.removeEventListener('favoritesUpdated', handleFavoritesSync);
+    }, []);
+
+    const handleToggleFavorite = async (e, propertyId) => {
+        e.stopPropagation();
+        const token = localStorage.getItem('token');
+        if (!token || !isBuyer) {
+            toast.error('Please log in as a Buyer to save favorite properties.');
+            return;
+        }
+
+        const isCurrentlyFav = favoriteIds.has(propertyId);
+
+        // Optimistic UI update
+        setFavoriteIds(prev => {
+            const next = new Set(prev);
+            if (isCurrentlyFav) next.delete(propertyId);
+            else next.add(propertyId);
+            return next;
+        });
+
+        try {
+            const res = await axios.post(`${API_URL}/api/properties/${propertyId}/favorite`, {}, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (res.data?.isFavorite) {
+                toast.success('Property saved to favorites!');
+            } else {
+                toast.success('Property removed from favorites');
+            }
+            window.dispatchEvent(new CustomEvent('favoritesUpdated'));
+        } catch (err) {
+            console.error('Failed to toggle favorite:', err);
+            // Revert optimistic update
+            setFavoriteIds(prev => {
+                const next = new Set(prev);
+                if (isCurrentlyFav) next.add(propertyId);
+                else next.delete(propertyId);
+                return next;
+            });
+            toast.error(err.response?.data?.message || 'Could not update favorites');
+        }
+    };
 
     const fetchProperties = async () => {
         try {
             setLoading(true);
-            const res = await axios.get(`${API_URL}/api/properties`, {
-                params: {
-                    page: currentPage,
-                    limit: itemsPerPage,
-                    type: filters.status,
-                    categoryId: filters.propertyTypes.includes('all') ? 'all' : filters.propertyTypes.join(','),
-                    countryId: filters.countryId,
-                    stateId: filters.stateId,
-                    cityId: filters.cityId,
-                    location: filters.location,
-                    minPrice: filters.minPrice || filters.price[0],
-                    maxPrice: filters.maxPrice || filters.price[1],
-                    bedrooms: filters.bedrooms,
-                    bathrooms: filters.bathrooms,
-                    sqftMin: filters.sqftMin,
-                    sqftMax: filters.sqftMax,
-                    yearMin: filters.yearMin,
-                    yearMax: filters.yearMax,
-                    sort: sortBy,
-                    q: filters.query
-                }
-            });
+
+            // Construct query parameters cleanly: send only active filters
+            const params = {
+                page: currentPage,
+                limit: itemsPerPage,
+                sort: sortBy
+            };
+
+            if (filters.status && filters.status !== 'all') {
+                params.type = filters.status;
+            }
+            if (filters.propertyTypes && !filters.propertyTypes.includes('all') && filters.propertyTypes.length > 0) {
+                params.categoryId = filters.propertyTypes.join(',');
+            }
+            if (filters.countryId && filters.countryId !== 'all') {
+                params.countryId = filters.countryId;
+            }
+            if (filters.stateId && filters.stateId !== 'all') {
+                params.stateId = filters.stateId;
+            }
+            if (filters.cityId && filters.cityId !== 'all') {
+                params.cityId = filters.cityId;
+            }
+            if (filters.location && filters.location.trim()) {
+                params.location = filters.location.trim();
+            }
+            if (filters.query && filters.query.trim()) {
+                params.q = filters.query.trim();
+            }
+
+            // Price range: NEVER send by default. Send only when explicitly filtered
+            if (filters.minPrice !== '' && filters.minPrice !== null && filters.minPrice !== undefined) {
+                params.minPrice = filters.minPrice;
+            }
+            if (filters.maxPrice !== '' && filters.maxPrice !== null && filters.maxPrice !== undefined) {
+                params.maxPrice = filters.maxPrice;
+            }
+
+            if (filters.bedrooms && filters.bedrooms !== 'any') {
+                params.bedrooms = filters.bedrooms;
+            }
+            if (filters.bathrooms && filters.bathrooms !== 'any') {
+                params.bathrooms = filters.bathrooms;
+            }
+            if (filters.sqftMin) params.sqftMin = filters.sqftMin;
+            if (filters.sqftMax) params.sqftMax = filters.sqftMax;
+            if (filters.yearMin) params.yearMin = filters.yearMin;
+            if (filters.yearMax) params.yearMax = filters.yearMax;
+
+            const res = await axios.get(`${API_URL}/api/properties`, { params });
             setProperties(res.data.properties || []);
             setTotalProperties(res.data.total || 0);
             setTotalPages(res.data.pages || 1);
@@ -71,7 +192,6 @@ const PropertiesSection = ({ filters }) => {
         filters.location,
         filters.minPrice,
         filters.maxPrice,
-        filters.price,
         filters.bedrooms,
         filters.bathrooms,
         filters.sqftMin,
@@ -166,9 +286,24 @@ const PropertiesSection = ({ filters }) => {
                                     <div className="absolute bottom-4 left-4 text-white text-lg font-bold px-4 py-2 rounded-xl bg-[#1e2d5c]/80 backdrop-blur-sm border border-white/10">
                                         ₹{item.price?.toLocaleString()}
                                     </div>
-                                    <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-md p-2 rounded-full shadow-lg text-gray-400 hover:text-red-500 cursor-pointer transition-colors">
-                                        <FiHeart className="h-5 w-5" />
-                                    </div>
+                                    {isBuyer && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => handleToggleFavorite(e, item._id)}
+                                            title={favoriteIds.has(item._id) ? "Remove from favorites" : "Save to favorites"}
+                                            className={`absolute top-4 right-4 backdrop-blur-md p-2 rounded-full shadow-lg transition-all duration-300 cursor-pointer z-10 ${
+                                                favoriteIds.has(item._id)
+                                                    ? 'bg-white text-red-500 scale-105 ring-2 ring-red-100'
+                                                    : 'bg-white/90 text-gray-400 hover:text-red-500 hover:scale-105'
+                                            }`}
+                                        >
+                                            {favoriteIds.has(item._id) ? (
+                                                <FaHeart className="h-5 w-5 text-red-500 fill-red-500 transition-transform active:scale-125" />
+                                            ) : (
+                                                <FiHeart className="h-5 w-5 text-gray-400 hover:text-red-500 transition-colors" />
+                                            )}
+                                        </button>
+                                    )}
                                 </div>
                                 <div className="p-6">
                                     <h3 className="text-xl font-bold text-[#1e1e2d] mb-2 truncate group-hover:text-[#4960B2] transition-colors">{item.title}</h3>
@@ -216,9 +351,24 @@ const PropertiesSection = ({ filters }) => {
                                         alt={item.title}
                                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                                     />
-                                    <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-md p-2 rounded-full shadow-lg text-gray-400 hover:text-red-500 cursor-pointer transition-colors">
-                                        <FiHeart className="h-5 w-5" />
-                                    </div>
+                                    {isBuyer && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => handleToggleFavorite(e, item._id)}
+                                            title={favoriteIds.has(item._id) ? "Remove from favorites" : "Save to favorites"}
+                                            className={`absolute top-4 right-4 backdrop-blur-md p-2 rounded-full shadow-lg transition-all duration-300 cursor-pointer z-10 ${
+                                                favoriteIds.has(item._id)
+                                                    ? 'bg-white text-red-500 scale-105 ring-2 ring-red-100'
+                                                    : 'bg-white/90 text-gray-400 hover:text-red-500 hover:scale-105'
+                                            }`}
+                                        >
+                                            {favoriteIds.has(item._id) ? (
+                                                <FaHeart className="h-5 w-5 text-red-500 fill-red-500 transition-transform active:scale-125" />
+                                            ) : (
+                                                <FiHeart className="h-5 w-5 text-gray-400 hover:text-red-500 transition-colors" />
+                                            )}
+                                        </button>
+                                    )}
                                 </div>
                                 <div className="sm:w-[60%] w-full p-8 flex flex-col justify-between">
                                     <div>
