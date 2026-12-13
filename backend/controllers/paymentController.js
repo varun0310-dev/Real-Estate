@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { getPlansMap } = require('../utils/packagePlans');
 const { validateCouponForCheckout } = require('../utils/couponValidation');
 const { completeSellerSubscription } = require('./subscriptionController');
+const { createNotification, notifySuperadmins } = require('../utils/notificationService');
 
 /* ────────────────────────────────────────────
    Razorpay client helper
@@ -228,6 +229,22 @@ exports.verifyRazorpayPayment = async (req, res) => {
                 existingPayment.razorpayPaymentId = razorpay_payment_id;
                 await existingPayment.save();
             }
+            await createNotification({
+                recipient: req.user._id,
+                targetRole: 'seller',
+                type: 'payment_failed',
+                title: 'Payment Verification Failed',
+                message: `Your payment for the ${plan} plan could not be verified.`,
+                link: '/dashboard/transactions',
+                metadata: { plan, razorpay_order_id },
+            });
+            await notifySuperadmins({
+                type: 'payment_failed',
+                title: 'Payment Verification Failed',
+                message: `Payment signature verification failed for ${req.user.name} (${plan}).`,
+                link: '/dashboard/subscriptions',
+                metadata: { sellerId: req.user._id, plan, razorpay_order_id },
+            });
             return res.status(400).json({ message: 'Payment verification failed. Invalid signature.' });
         }
 

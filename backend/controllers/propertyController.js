@@ -1,7 +1,14 @@
 const Property = require('../models/Property');
 const User = require('../models/User');
 const Subscription = require('../models/Subscription');
+const Category = require('../models/Category');
 const mongoose = require('mongoose');
+const {
+    createNotification,
+    notifyUsers,
+    notifySuperadmins,
+    notifyRoleUsers,
+} = require('../utils/notificationService');
 
 exports.createProperty = async (req, res) => {
     try {
@@ -34,6 +41,17 @@ exports.createProperty = async (req, res) => {
         }
 
         await property.save();
+
+        if (req.user.userType !== 'superadmin') {
+            await notifySuperadmins({
+                type: 'property_pending',
+                title: 'New Property Pending Review',
+                message: `${req.user.name || 'A seller'} submitted "${property.title}" for approval.`,
+                link: '/dashboard/my-properties',
+                metadata: { propertyId: property._id, sellerId },
+            });
+        }
+
         res.status(201).json({ message: 'Property created successfully', property });
     } catch (err) {
         console.error('Property creation error:', err);
@@ -83,7 +101,7 @@ exports.getAllProperties = async (req, res) => {
             else query.propertyType = req.query.type;
         }
         
-        // 2. Categories (Multi-select support)
+        // 2. Categories (Multi-select support by ID or name)
         if (req.query.categoryId && req.query.categoryId !== 'all' && req.query.categoryId !== 'All Types') {
             const rawIds = req.query.categoryId.toString().split(',');
             const validIds = rawIds
@@ -93,6 +111,15 @@ exports.getAllProperties = async (req, res) => {
 
             if (validIds.length > 0) {
                 query.categoryId = { $in: validIds };
+            }
+        } else if (req.query.category && req.query.category !== 'all' && req.query.category !== 'All Types') {
+            const rawNames = req.query.category.toString().split(',').map(n => n.trim()).filter(Boolean);
+            if (rawNames.length > 0) {
+                const nameRegexes = rawNames.map(
+                    n => new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+                );
+                const matchedCategories = await Category.find({ name: { $in: nameRegexes } }).select('_id').lean();
+                query.categoryId = { $in: matchedCategories.map(c => c._id) };
             }
         }
 
@@ -228,6 +255,47 @@ exports.updatePropertyStatus = async (req, res) => {
         const property = await Property.findByIdAndUpdate(id, { propertyStatus: status }, { new: true });
         if (!property) return res.status(404).json({ message: 'Property not found' });
 
+        if (property.seller && String(property.seller) !== String(req.user._id)) {
+            await createNotification({
+                recipient: property.seller,
+                targetRole: 'seller',
+                type: 'property_status',
+                title: `Property ${status}`,
+                message: `Your listing "${property.title}" has been ${status.toLowerCase()}.`,
+                link: '/dashboard/my-properties',
+                metadata: { propertyId: property._id, status },
+            });
+        }
+
+        if (status === 'Approved') {
+            await notifyRoleUsers({
+                targetRole: 'buyer',
+                type: 'new_listing',
+                title: 'New Property Listed',
+                message: `"${property.title}" is now approved and available to explore.`,
+                link: `/properties/${property._id}`,
+                metadata: { propertyId: property._id },
+            });
+        } else if (status === 'Rejected') {
+            const interestedBuyers = await User.find({
+                favorites: property._id,
+                userType: 'buyer',
+                status: { $ne: false },
+            })
+                .select('_id')
+                .lean();
+
+            await notifyUsers({
+                recipients: interestedBuyers.map((b) => b._id),
+                targetRole: 'buyer',
+                type: 'favorite_property_removed',
+                title: 'Saved Property Unavailable',
+                message: `"${property.title}" is no longer available on the marketplace.`,
+                link: '/dashboard/favorites',
+                metadata: { propertyId: property._id },
+            });
+        }
+
         res.status(200).json({ message: 'Property status updated successfully', property });
     } catch (err) {
         res.status(500).json({ message: 'Error updating property status', error: err.message });
@@ -268,6 +336,31 @@ exports.updateProperty = async (req, res) => {
         if (req.body.cityId) updateData.cityId = req.body.cityId;
 
         const updatedProperty = await Property.findByIdAndUpdate(id, updateData, { new: true });
+
+        const priceChanged = req.body.price !== undefined && Number(req.body.price) !== Number(property.price);
+        const titleChanged = req.body.title && req.body.title !== property.title;
+        if (updatedProperty && updatedProperty.propertyStatus === 'Approved' && (priceChanged || titleChanged)) {
+            const interestedBuyers = await User.find({
+                favorites: property._id,
+                userType: 'buyer',
+                status: { $ne: false },
+            })
+                .select('_id')
+                .lean();
+
+            await notifyUsers({
+                recipients: interestedBuyers.map((b) => b._id),
+                targetRole: 'buyer',
+                type: 'favorite_property_updated',
+                title: 'Saved Property Updated',
+                message: priceChanged
+                    ? `Price updated for "${updatedProperty.title}" to ₹${Number(updatedProperty.price || 0).toLocaleString('en-IN')}.`
+                    : `"${updatedProperty.title}" has updated listing details.`,
+                link: `/properties/${updatedProperty._id}`,
+                metadata: { propertyId: updatedProperty._id },
+            });
+        }
+
         res.status(200).json({ message: 'Property updated successfully', property: updatedProperty });
     } catch (err) {
         res.status(500).json({ message: 'Error updating property', error: err.message });
@@ -299,7 +392,40 @@ exports.deleteProperty = async (req, res) => {
             }
         }
 
+        const interestedBuyers = await User.find({
+            favorites: property._id,
+            userType: 'buyer',
+            status: { $ne: false },
+        })
+            .select('_id')
+            .lean();
+
         await Property.findByIdAndDelete(id);
+
+        if (interestedBuyers.length > 0) {
+            await notifyUsers({
+                recipients: interestedBuyers.map((b) => b._id),
+                targetRole: 'buyer',
+                type: 'favorite_property_removed',
+                title: 'Saved Property Removed',
+                message: `"${property.title}" has been removed by the owner.`,
+                link: '/dashboard/favorites',
+                metadata: { propertyId: property._id },
+            });
+        }
+
+        if (req.user.userType === 'superadmin' && property.seller && String(property.seller) !== String(req.user._id)) {
+            await createNotification({
+                recipient: property.seller,
+                targetRole: 'seller',
+                type: 'property_deleted',
+                title: 'Property Listing Removed',
+                message: `Your property "${property.title}" was removed by an administrator.`,
+                link: '/dashboard/my-properties',
+                metadata: { propertyId: property._id },
+            });
+        }
+
         res.status(200).json({ message: 'Property deleted successfully' });
     } catch (err) {
         res.status(500).json({ message: 'Error deleting property', error: err.message });
@@ -359,6 +485,19 @@ exports.toggleFavorite = async (req, res) => {
             });
         } else {
             await User.findByIdAndUpdate(userId, { $addToSet: { favorites: propertyId } });
+
+            if (property.seller && String(property.seller) !== String(userId)) {
+                await createNotification({
+                    recipient: property.seller,
+                    targetRole: 'seller',
+                    type: 'property_favorited',
+                    title: 'Property Saved by a Buyer',
+                    message: `${user.name || 'A buyer'} added "${property.title}" to their favorites.`,
+                    link: '/dashboard/my-properties',
+                    metadata: { propertyId: property._id, buyerId: userId },
+                });
+            }
+
             return res.status(200).json({
                 message: 'Added to favorites',
                 isFavorite: true,

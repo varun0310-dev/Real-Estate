@@ -1,5 +1,6 @@
 const Coupon = require('../models/Coupon');
 const User = require('../models/User');
+const { createNotification } = require('../utils/notificationService');
 
 // Create a new coupon (supports Referral Program & general coupons)
 exports.createCoupon = async (req, res) => {
@@ -44,6 +45,18 @@ exports.createCoupon = async (req, res) => {
 
         await coupon.save();
         await coupon.populate('sellerId', 'name email companyName');
+
+        if (sellerId) {
+            await createNotification({
+                recipient: sellerId,
+                targetRole: 'seller',
+                type: 'coupon_assigned',
+                title: 'Referral Coupon Assigned',
+                message: `Coupon code ${coupon.title} has been assigned to your account.`,
+                link: '/dashboard/package',
+                metadata: { couponId: coupon._id, code: coupon.title },
+            });
+        }
 
         res.status(201).json({ message: 'Coupon created successfully', coupon });
     } catch (err) {

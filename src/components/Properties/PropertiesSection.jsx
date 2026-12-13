@@ -15,7 +15,7 @@ const sortOptions = [
     { value: 'price-high', label: 'Price High' },
 ];
 
-const PropertiesSection = ({ filters }) => {
+const PropertiesSection = ({ filters, isFilterReady = true }) => {
     const navigate = useNavigate();
     const [properties, setProperties] = useState([]);
     const [totalProperties, setTotalProperties] = useState(0);
@@ -133,6 +133,8 @@ const PropertiesSection = ({ filters }) => {
             }
             if (filters.propertyTypes && !filters.propertyTypes.includes('all') && filters.propertyTypes.length > 0) {
                 params.categoryId = filters.propertyTypes.join(',');
+            } else if (filters.categoryName && filters.categoryName.trim()) {
+                params.category = filters.categoryName.trim();
             }
             if (filters.countryId && filters.countryId !== 'all') {
                 params.countryId = filters.countryId;
@@ -181,11 +183,14 @@ const PropertiesSection = ({ filters }) => {
     };
 
     useEffect(() => {
+        if (!isFilterReady) return;
         setCurrentPage(1);
         fetchProperties();
     }, [
+        isFilterReady,
         filters.status,
         filters.propertyTypes,
+        filters.categoryName,
         filters.countryId,
         filters.stateId,
         filters.cityId,
@@ -203,6 +208,7 @@ const PropertiesSection = ({ filters }) => {
     ]);
 
     useEffect(() => {
+        if (!isFilterReady) return;
         fetchProperties();
     }, [currentPage]);
 
@@ -221,7 +227,9 @@ const PropertiesSection = ({ filters }) => {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-7 gap-4 sm:gap-0">
                 <h1 className=" text-[11px] md:text-sm text-gray-500 italic">
-                    Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, totalProperties)} of {totalProperties} results
+                    {totalProperties === 0
+                        ? 'Showing 0 of 0 results'
+                        : `Showing ${(currentPage - 1) * itemsPerPage + 1}–${Math.min(currentPage * itemsPerPage, totalProperties)} of ${totalProperties} results`}
                 </h1>
                 <div className="flex flex-row sm:items-center gap-3 sm:gap-6">
                     <div className="flex items-center">
@@ -284,7 +292,7 @@ const PropertiesSection = ({ filters }) => {
                                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                                     />
                                     <div className="absolute bottom-4 left-4 text-white text-lg font-bold px-4 py-2 rounded-xl bg-[#1e2d5c]/80 backdrop-blur-sm border border-white/10">
-                                        ₹{item.price?.toLocaleString()}
+                                        ₹{Number(item.price || 0).toLocaleString('en-IN')}
                                     </div>
                                     {isBuyer && (
                                         <button
@@ -375,7 +383,7 @@ const PropertiesSection = ({ filters }) => {
                                         <div className="flex justify-between items-start mb-2">
                                             <h3 className="text-2xl font-bold text-[#1e1e2d] group-hover:text-[#4960B2] transition-colors">{item.title}</h3>
                                             <div className="text-2xl font-black text-[#4960B2]">
-                                                ₹{item.price?.toLocaleString()}
+                                                ₹{Number(item.price || 0).toLocaleString('en-IN')}
                                             </div>
                                         </div>
                                         <p className="text-gray-500 flex items-center mb-6 font-medium">

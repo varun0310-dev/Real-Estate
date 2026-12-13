@@ -10,6 +10,7 @@ import Dummy from '@assets/loginlogo/dummy.png';
 import DefaultLogo from '@assets/logo.svg';
 import LoginModal from './LoginModal ';
 import { API_URL } from '../config';
+import NotificationBell from './common/NotificationBell';
 
 const Header = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -137,7 +138,7 @@ const Header = () => {
         </nav>
 
         {/* Profile Dropdown (Desktop) */}
-        <div className="hidden lg:flex items-center space-x-4 relative" ref={dropdownRef}>
+        <div className="hidden lg:flex items-center space-x-4 relative">
           <Link to="/properties" className="w-[147px] h-[48px] rounded-[12px] bg-[#4960B2] text-white flex items-center justify-center hover:bg-[#3b4f98] font-semibold text-sm">
             Find Property
           </Link>
@@ -148,10 +149,13 @@ const Header = () => {
             </Link>
           )}
 
-          <div
-            onClick={() => setShowDropdown(!showDropdown)}
-            className="flex items-center space-x-3 cursor-pointer w-max select-none ml-2"
-          >
+          {isAuthenticated && profile && <NotificationBell profile={profile} />}
+
+          <div className="relative" ref={dropdownRef}>
+            <div
+              onClick={() => setShowDropdown(!showDropdown)}
+              className="flex items-center space-x-3 cursor-pointer w-max select-none ml-2"
+            >
             <img
               src={getProfileImage()}
               alt="User"
@@ -262,14 +266,18 @@ const Header = () => {
               </div>
             )}
           </div>
+          </div>
         </div>
 
-        {/* Hamburger (Mobile) */}
-        <button className="lg:hidden" onClick={() => setMenuOpen(!menuOpen)}>
-          <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" strokeWidth="2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
+        {/* Mobile Notification & Hamburger */}
+        <div className="flex items-center gap-3 lg:hidden">
+          {isAuthenticated && profile && <NotificationBell profile={profile} />}
+          <button onClick={() => setMenuOpen(!menuOpen)}>
+            <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Mobile Menu */}

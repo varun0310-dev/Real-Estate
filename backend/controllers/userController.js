@@ -1,6 +1,7 @@
 
 const User = require('../models/User');
 const { assignBasicPlan } = require('./subscriptionController');
+const { notifySuperadmins } = require('../utils/notificationService');
 
 exports.updateProfile = async (req, res) => {
     try {
@@ -105,6 +106,16 @@ exports.updateProfile = async (req, res) => {
         // Auto-assign Basic plan if user just became a seller
         if (updateData.userType === 'seller' && req.user?.userType !== 'seller') {
             await assignBasicPlan(updatedUser._id);
+        }
+
+        if (updateData.userType && updateData.userType !== req.user?.userType) {
+            await notifySuperadmins({
+                type: 'role_switched',
+                title: 'User Role Switched',
+                message: `${updatedUser.name} switched account type to ${updateData.userType}.`,
+                link: '/dashboard/manage-users',
+                metadata: { userId: updatedUser._id, userType: updateData.userType },
+            });
         }
 
         const safeUser = updatedUser.toObject ? updatedUser.toObject() : { ...updatedUser };

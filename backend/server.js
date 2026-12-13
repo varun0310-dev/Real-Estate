@@ -58,6 +58,9 @@ const io = new Server(server, {
 
 app.set('io', io);
 
+const { setNotificationIo } = require('./utils/notificationService');
+setNotificationIo(io);
+
 const { initializeChatSocket } = require('./sockets/chat.socket');
 initializeChatSocket(io);
 
@@ -88,6 +91,8 @@ app.use('/api/payments', require('./routes/paymentRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 app.use('/api/blogs', require('./routes/blogRoutes'));
 app.use('/api/newsletter', require('./routes/newsletterRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+console.log('Notification routes registered');
 console.log('Newsletter routes registered');
 console.log('Blog routes registered');
 console.log('Coupon & payment routes registered');

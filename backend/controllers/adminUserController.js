@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { createNotification } = require('../utils/notificationService');
 
 // GET /api/admin/users — list all users with filtering
 exports.getAllUsers = async (req, res) => {
@@ -70,6 +71,16 @@ exports.updateUserRole = async (req, res) => {
         user.role = userType === 'superadmin' ? 'superadmin' : 'user';
         await user.save();
 
+        await createNotification({
+            recipient: user._id,
+            targetRole: ['buyer', 'seller', 'superadmin'].includes(user.userType) ? user.userType : 'buyer',
+            type: 'account_update',
+            title: 'Account Role Updated',
+            message: `An administrator updated your account role to ${userType}.`,
+            link: '/dashboard/profile',
+            metadata: { userType },
+        });
+
         res.json({ message: `User role updated to ${userType}`, user });
     } catch (err) {
         console.error('Error updating user role:', err);
@@ -94,6 +105,18 @@ exports.updateUserStatus = async (req, res) => {
 
         user.status = status;
         await user.save();
+
+        if (status) {
+            await createNotification({
+                recipient: user._id,
+                targetRole: ['buyer', 'seller', 'superadmin'].includes(user.userType) ? user.userType : 'buyer',
+                type: 'account_update',
+                title: 'Account Activated',
+                message: 'Your account has been activated by an administrator.',
+                link: '/dashboard',
+                metadata: { status: true },
+            });
+        }
 
         res.json({ message: `User ${status ? 'activated' : 'deactivated'}`, user });
     } catch (err) {

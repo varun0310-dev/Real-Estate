@@ -6,6 +6,7 @@ const { OAuth2Client } = require('google-auth-library');
 const { assignBasicPlan } = require('./subscriptionController');
 const sendEmail = require('../utils/sendEmail');
 const { getPasswordResetEmail } = require('../utils/emailTemplates');
+const { notifySuperadmins } = require('../utils/notificationService');
 
 exports.register = async (req, res) => {
     const { name, email, password } = req.body;
@@ -29,6 +30,14 @@ exports.register = async (req, res) => {
 
         const savedUser = await newUser.save();
         console.log("OTP for verification (dev only):", savedUser.otp);
+
+        await notifySuperadmins({
+            type: 'new_user',
+            title: 'New User Registered',
+            message: `${savedUser.name} (${savedUser.email}) registered on the platform.`,
+            link: '/dashboard/manage-users',
+            metadata: { userId: savedUser._id },
+        });
 
         res.status(201).json({ message: 'User registered successfully. OTP sent for verification.' });
     } catch (err) {
@@ -187,6 +196,14 @@ exports.googleLogin = async (req, res) => {
             await user.save();
             // Auto-assign Basic plan if seller
             await assignBasicPlan(user._id);
+
+            await notifySuperadmins({
+                type: 'new_user',
+                title: 'New User Registered',
+                message: `${user.name} (${user.email}) joined via Google Sign-In.`,
+                link: '/dashboard/manage-users',
+                metadata: { userId: user._id },
+            });
         }
 
         const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1d' });

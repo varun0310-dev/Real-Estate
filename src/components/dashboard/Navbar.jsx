@@ -1,19 +1,26 @@
 import React, { useState, useEffect, useRef } from "react";
-import { FiSearch, FiBell, FiChevronDown, FiUser, FiLogOut } from "react-icons/fi";
+import { FiChevronDown, FiUser, FiLogOut } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";  // <-- Import useNavigate
 import axios from "axios";
-import Dummy from "@assets/loginlogo/dummy.png"; // ⬅️ adjust path if needed
 import { API_URL } from '../../config';
 import UserAvatar from "../common/UserAvatar";
+import NotificationBell from "../common/NotificationBell";
 
-const Navbar = ({ title, onProfileClick }) => {
+const Navbar = ({ title, onProfileClick, profile: propProfile }) => {
     const [dropdownOpen, setDropdownOpen] = useState(false);
-    const [profile, setProfile] = useState(null);
+    const [profile, setProfile] = useState(propProfile || null);
     const dropdownRef = useRef(null);
     const navigate = useNavigate();  // <-- Initialize navigate
 
-    // Fetch profile on mount
     useEffect(() => {
+        if (propProfile) {
+            setProfile(propProfile);
+        }
+    }, [propProfile]);
+
+    // Fetch profile on mount if not provided by parent
+    useEffect(() => {
+        if (propProfile) return;
         const token = localStorage.getItem("token");
         if (token) {
             axios
@@ -30,7 +37,7 @@ const Navbar = ({ title, onProfileClick }) => {
                     console.error("❌ Failed to load profile", err);
                 });
         }
-    }, []);
+    }, [propProfile]);
 
     // Handle outside click to close dropdown
     useEffect(() => {
@@ -46,16 +53,6 @@ const Navbar = ({ title, onProfileClick }) => {
     const handleLogout = () => {
         localStorage.removeItem("token");
         navigate("/");  // <-- Redirect to home page
-    };
-
-    const getProfileImage = () => {
-        if (profile?.profileImage) {
-            const url = profile.profileImage.startsWith("http")
-                ? profile.profileImage
-                : `${API_URL}${profile.profileImage}`;
-            return `${url}?t=${Date.now()}`; // Avoid cache
-        }
-        return Dummy;
     };
 
     return (
@@ -78,15 +75,12 @@ const Navbar = ({ title, onProfileClick }) => {
             </div> */}
 
             {/* Right */}
-            <div className="flex items-center gap-6" ref={dropdownRef}>
+            <div className="flex items-center gap-6">
                 {/* Notifications */}
-                <div className="relative bg-[#fff7e8] p-2 rounded-full cursor-pointer">
-                    <FiBell className="text-[#f6a72d] text-xl" />
-                    <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
-                </div>
+                <NotificationBell profile={profile} />
 
                 {/* Profile */}
-                <div className="relative">
+                <div className="relative" ref={dropdownRef}>
                     <div
                         className="flex items-center gap-2 cursor-pointer"
                         onClick={() => setDropdownOpen((prev) => !prev)}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { FiMapPin, FiCheckCircle, FiMessageSquare } from 'react-icons/fi';
 import { LuBed, LuBath } from 'react-icons/lu';
@@ -10,7 +10,6 @@ import FloatingChat from '../components/chat/FloatingChat';
 
 export default function PropertyDetail() {
     const { id } = useParams();
-    const navigate = useNavigate();
     const [property, setProperty] = useState(null);
     const [currentUser, setCurrentUser] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -108,6 +107,9 @@ export default function PropertyDetail() {
         countryId?.name
     ].filter(Boolean).join(', ');
 
+    const formattedPrice = `₹${Number(price || 0).toLocaleString('en-IN')}`;
+    const isActiveVideo = Boolean(activeImage?.match(/\.(mp4|webm|mov|avi)$/i));
+
     return (
         <div className="bg-gray-50 min-h-screen pb-16">
             {/* Header Section */}
@@ -133,9 +135,8 @@ export default function PropertyDetail() {
                         </div>
                         <div className="text-left md:text-right">
                             <h2 className="text-4xl font-extrabold text-[#4960B2]">
-                                ₹{price?.toLocaleString()}
+                                {formattedPrice}
                             </h2>
-                            <p className="text-gray-400 text-sm mt-1">Est. Mortgage: ₹{(price * 0.005).toLocaleString()}/mo</p>
                         </div>
                     </div>
                 </div>
@@ -149,7 +150,7 @@ export default function PropertyDetail() {
                         {images && images.length > 0 ? (
                             <div className="mb-8">
                                 <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden mb-4 shadow-sm relative bg-black flex items-center justify-center">
-                                    {activeImage?.match(/\.(mp4|webm|mov|avi)$/i) ? (
+                                    {isActiveVideo ? (
                                         <video 
                                             src={`${API_URL}${activeImage}`} 
                                             className="w-full h-full object-cover" 
@@ -158,11 +159,16 @@ export default function PropertyDetail() {
                                             muted
                                         />
                                     ) : (
-                                        <img 
-                                            src={`${API_URL}${activeImage}`} 
-                                            alt={title} 
-                                            className="w-full h-full object-cover"
-                                        />
+                                        <>
+                                            <img 
+                                                src={`${API_URL}${activeImage}`} 
+                                                alt={title} 
+                                                className="w-full h-full object-cover"
+                                            />
+                                            <div className="absolute bottom-4 left-4 text-white text-lg font-bold px-4 py-2 rounded-xl bg-[#1e2d5c]/80 backdrop-blur-sm border border-white/10">
+                                                {formattedPrice}
+                                            </div>
+                                        </>
                                     )}
                                 </div>
                                 {images.length > 1 && (

@@ -6,6 +6,7 @@ const sendEmail = require('../utils/sendEmail');
 const { getSubscriptionWelcomeEmail, getSubscriptionExpiryEmail } = require('../utils/emailTemplates');
 const { getPlansMap, getPlanByKey } = require('../utils/packagePlans');
 const { validateCouponForCheckout } = require('../utils/couponValidation');
+const { createNotification, notifySuperadmins } = require('../utils/notificationService');
 
 /**
  * Auto-subscribe a seller to Basic (Free) plan on signup / profile update to seller.
@@ -62,6 +63,16 @@ const assignBasicPlan = async (userId) => {
             expiryDate,
         });
         await sendEmail({ to: user.email, subject, html });
+
+        await createNotification({
+            recipient: userId,
+            targetRole: 'seller',
+            type: 'subscription_activated',
+            title: 'Basic Plan Activated',
+            message: `Your ${plan.name || 'Basic'} plan is active until ${expiryDate.toLocaleDateString()}.`,
+            link: '/dashboard/package',
+            metadata: { subscriptionId: subscription._id, plan: 'basic' },
+        });
 
         console.log(`✅ Basic plan assigned to seller ${user.email}, expires ${expiryDate.toDateString()}`);
         return subscription;
@@ -231,6 +242,38 @@ async function completeSellerSubscription({
         expiryDate,
     });
     await sendEmail({ to: user.email, subject, html });
+
+    await createNotification({
+        recipient: sellerId,
+        targetRole: 'seller',
+        type: 'subscription_activated',
+        title: 'Subscription Activated',
+        message: `Your ${planData.name} (${billingCycle}) plan is active until ${expiryDate.toLocaleDateString()}.`,
+        link: '/dashboard/package',
+        metadata: { subscriptionId: subscription._id, plan, billingCycle },
+    });
+
+    if (amountPaid > 0) {
+        await notifySuperadmins({
+            type: 'payment_received',
+            title: 'New Subscription Payment',
+            message: `${user.name} subscribed to ${planData.name} (₹${Number(amountPaid).toLocaleString('en-IN')}).`,
+            link: '/dashboard/subscriptions',
+            metadata: { subscriptionId: subscription._id, sellerId, amountPaid, plan },
+        });
+    }
+
+    if (referrerSellerId && String(referrerSellerId) !== String(sellerId)) {
+        await createNotification({
+            recipient: referrerSellerId,
+            targetRole: 'seller',
+            type: 'coupon_used',
+            title: 'Referral Coupon Redeemed',
+            message: `Your referral coupon ${appliedCouponCode} was redeemed on a ${planData.name} subscription.`,
+            link: '/dashboard/package',
+            metadata: { couponCode: appliedCouponCode, plan, sellerId },
+        });
+    }
 
     return {
         message: `Successfully subscribed to ${planData.name}`,

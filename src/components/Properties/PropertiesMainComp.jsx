@@ -1,18 +1,60 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import axios from 'axios';
 import FilterSection from './FilterSection';
 import PropertiesSection from './PropertiesSection';
 import { useSearchParams } from 'react-router-dom';
+import { API_URL } from '../../config';
+
+const parseCategoryIdsFromUrl = (catIdParam) => {
+    if (!catIdParam || catIdParam === 'all' || catIdParam === 'All Types') return ['all'];
+    const ids = catIdParam.split(',').map((id) => id.trim()).filter(Boolean);
+    return ids.length > 0 ? ids : ['all'];
+};
+
+const resolveCategoryFilterFromUrl = (catNameParam, catIdParam, categories) => {
+    if (catIdParam && catIdParam !== 'all' && catIdParam !== 'All Types') {
+        return {
+            propertyTypes: parseCategoryIdsFromUrl(catIdParam),
+            categoryName: ''
+        };
+    }
+
+    if (catNameParam && catNameParam !== 'all' && catNameParam !== 'All Types') {
+        const names = catNameParam.split(',').map((n) => n.trim().toLowerCase()).filter(Boolean);
+        const matchedIds = categories
+            .filter((cat) => names.includes(cat.name?.trim().toLowerCase()))
+            .map((cat) => cat._id);
+
+        if (matchedIds.length > 0) {
+            return { propertyTypes: matchedIds, categoryName: '' };
+        }
+        return { propertyTypes: ['all'], categoryName: catNameParam };
+    }
+
+    return { propertyTypes: ['all'], categoryName: '' };
+};
 
 const PropertiesMainComp = () => {
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const urlLocation = searchParams.get('location') || '';
     const urlCityId = searchParams.get('cityId') || 'all';
+    const urlCategory = searchParams.get('category') || '';
+    const urlCategoryId = searchParams.get('categoryId') || '';
+
+    const needsInitialCategoryLookup = Boolean(
+        urlCategory && !urlCategoryId && urlCategory !== 'all' && urlCategory !== 'All Types'
+    );
+
+    const [categories, setCategories] = useState([]);
+    const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+    const [isFilterReady, setIsFilterReady] = useState(!needsInitialCategoryLookup);
 
     // Pending filters being edited in the sidebar
     const [filters, setFilters] = useState({
         query: '',
         status: 'all',
-        propertyTypes: ['all'],
+        propertyTypes: urlCategoryId ? parseCategoryIdsFromUrl(urlCategoryId) : ['all'],
+        categoryName: '',
         minPrice: '',
         maxPrice: '',
         bedrooms: 'any',
@@ -29,18 +71,80 @@ const PropertiesMainComp = () => {
 
     // Active filters used for API fetching
     const [activeFilters, setActiveFilters] = useState(filters);
+    const filtersRef = useRef(filters);
+    filtersRef.current = filters;
 
-    // Sync filters if URL param changes
+    const lastSyncedUrlRef = useRef({
+        location: urlLocation,
+        cityId: urlCityId,
+        category: needsInitialCategoryLookup ? null : urlCategory,
+        categoryId: urlCategoryId
+    });
+
+    // Fetch categories once so URL ?category=<name> can map directly to sidebar checkboxes & categoryId
+    useEffect(() => {
+        let isMounted = true;
+        const fetchCategories = async () => {
+            try {
+                const res = await axios.get(`${API_URL}/api/categories/all`);
+                if (isMounted) {
+                    setCategories(Array.isArray(res.data) ? res.data : []);
+                }
+            } catch (err) {
+                console.error('Error fetching categories:', err);
+            } finally {
+                if (isMounted) {
+                    setCategoriesLoaded(true);
+                }
+            }
+        };
+        fetchCategories();
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    // Sync filters when URL query params change or once categories finish loading for ?category=...
     useEffect(() => {
         const loc = searchParams.get('location') || '';
         const cid = searchParams.get('cityId') || 'all';
-        
-        if (loc !== filters.location || cid !== filters.cityId) {
-            const updatedFilters = { ...filters, location: loc, cityId: cid };
-            setFilters(updatedFilters);
-            setActiveFilters(updatedFilters);
+        const cat = searchParams.get('category') || '';
+        const catId = searchParams.get('categoryId') || '';
+
+        const needsCategoryLookup = Boolean(cat && !catId && cat !== 'all' && cat !== 'All Types');
+        if (needsCategoryLookup && !categoriesLoaded) {
+            setIsFilterReady(false);
+            return;
         }
-    }, [searchParams]);
+
+        const prev = lastSyncedUrlRef.current;
+        const urlChanged =
+            loc !== prev.location ||
+            cid !== prev.cityId ||
+            cat !== prev.category ||
+            catId !== prev.categoryId;
+
+        if (urlChanged || !isFilterReady) {
+            const resolvedCategory = resolveCategoryFilterFromUrl(cat, catId, categories);
+            const updated = {
+                ...filtersRef.current,
+                location: loc,
+                cityId: cid,
+                propertyTypes: resolvedCategory.propertyTypes,
+                categoryName: resolvedCategory.categoryName
+            };
+            setFilters(updated);
+            setActiveFilters(updated);
+
+            lastSyncedUrlRef.current = {
+                location: loc,
+                cityId: cid,
+                category: cat,
+                categoryId: catId
+            };
+            setIsFilterReady(true);
+        }
+    }, [searchParams, categories, categoriesLoaded, isFilterReady]);
 
     const handleSearch = (currentFilters = filters) => {
         setActiveFilters({ ...currentFilters });
@@ -52,6 +156,7 @@ const PropertiesMainComp = () => {
             query: '',
             status: 'all',
             propertyTypes: ['all'],
+            categoryName: '',
             minPrice: '',
             maxPrice: '',
             bedrooms: 'any',
@@ -65,14 +170,29 @@ const PropertiesMainComp = () => {
             yearMin: '',
             yearMax: ''
         };
+        lastSyncedUrlRef.current = {
+            location: '',
+            cityId: 'all',
+            category: '',
+            categoryId: ''
+        };
+        if (searchParams.toString()) {
+            setSearchParams({}, { replace: true });
+        }
         setFilters(resetData);
         setActiveFilters({ ...resetData });
     };
 
     return (
         <div className="flex max-w-[1320px] mx-auto overflow-visible relative">
-            <FilterSection filters={filters} setFilters={setFilters} onSearch={handleSearch} onReset={handleReset} />
-            <PropertiesSection filters={activeFilters} />
+            <FilterSection
+                filters={filters}
+                setFilters={setFilters}
+                onSearch={handleSearch}
+                onReset={handleReset}
+                categories={categories}
+            />
+            <PropertiesSection filters={activeFilters} isFilterReady={isFilterReady} />
         </div>
     );
 };

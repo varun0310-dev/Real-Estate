@@ -4,6 +4,7 @@ const User = require('../models/User');
 const sendEmail = require('../utils/sendEmail');
 const { getSubscriptionExpiryEmail } = require('../utils/emailTemplates');
 const { getPlanByKey } = require('../utils/packagePlans');
+const { createNotification } = require('../utils/notificationService');
 
 /**
  * Runs daily at midnight:
@@ -27,6 +28,18 @@ const startSubscriptionCron = () => {
             for (const sub of expiredSubs) {
                 sub.status = 'expired';
                 await sub.save();
+
+                if (sub.seller) {
+                    await createNotification({
+                        recipient: sub.seller._id,
+                        targetRole: 'seller',
+                        type: 'subscription_expired',
+                        title: 'Subscription Expired',
+                        message: `Your ${sub.plan} plan has expired. Renew your package to keep listing properties.`,
+                        link: '/dashboard/package',
+                        metadata: { subscriptionId: sub._id, plan: sub.plan },
+                    });
+                }
 
                 if (sub.seller && !sub.expiryEmailSent) {
                     const planData = await getPlanByKey(sub.plan, { includeInactive: true });

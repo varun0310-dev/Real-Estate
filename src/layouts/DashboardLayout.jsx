@@ -111,7 +111,7 @@ const DashboardLayout = () => {
       <main className={`transition-all duration-300 ${isCollapsed ? 'ml-20' : 'ml-64'} w-full min-h-screen bg-gray-100`}>
         {/* Top navbar */}
         <div className="sticky top-0 z-50 bg-white">
-          <Navbar title={pageTitle} onProfileClick={() => navigate('/dashboard/profile')} />
+          <Navbar title={pageTitle} profile={profile} onProfileClick={() => navigate('/dashboard/profile')} />
         </div>
 
         {/* Page content */}

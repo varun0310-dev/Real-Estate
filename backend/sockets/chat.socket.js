@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
+const { notifyChatMessage } = require('../utils/notificationService');
 
 const initializeChatSocket = (io) => {
     // Middleware to authenticate socket connection
@@ -111,6 +112,14 @@ const initializeChatSocket = (io) => {
                 io.to(`conversation:${conversationId}`).emit('new_message', newMessage);
                 io.to(`user:${receiverId}`).emit('new_message', newMessage);
                 io.to(`user:${socket.user._id}`).emit('new_message', newMessage);
+
+                await notifyChatMessage({
+                    conversation,
+                    senderId: socket.user._id,
+                    senderName: socket.user.name,
+                    receiverId,
+                    text,
+                });
 
             } catch (err) {
                 console.error("Send message error:", err);

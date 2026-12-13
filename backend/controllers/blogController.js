@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const Blog = require('../models/Blog');
+const { notifyRoleUsers } = require('../utils/notificationService');
 
 // GET /api/blogs — Public list of blogs in descending order
 exports.getAllBlogs = async (req, res) => {
@@ -74,6 +75,26 @@ exports.createBlog = async (req, res) => {
         });
 
         const savedBlog = await newBlog.save();
+
+        await Promise.all([
+            notifyRoleUsers({
+                targetRole: 'buyer',
+                type: 'blog_published',
+                title: 'New Blog Published',
+                message: `New article: "${savedBlog.title}"`,
+                link: '/blog',
+                metadata: { blogId: savedBlog._id },
+            }),
+            notifyRoleUsers({
+                targetRole: 'seller',
+                type: 'blog_published',
+                title: 'New Blog Published',
+                message: `New article: "${savedBlog.title}"`,
+                link: '/blog',
+                metadata: { blogId: savedBlog._id },
+            }),
+        ]);
+
         res.status(201).json({ message: 'Blog created successfully', blog: savedBlog });
     } catch (err) {
         console.error('Error creating blog:', err);

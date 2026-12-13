@@ -74,23 +74,34 @@ const getSliderIndex = (maxPrice) => {
     return closestIdx;
 };
 
-const FilterSection = ({ filters, setFilters, onSearch, onReset }) => {
+const FilterSection = ({ filters, setFilters, onSearch, onReset, categories: propCategories }) => {
     const [localQuery, setLocalQuery] = useState(filters.query);
-    const [categories, setCategories] = useState([]);
+    const [categories, setCategories] = useState(Array.isArray(propCategories) ? propCategories : []);
     const [countries, setCountries] = useState([]);
     const [states, setStates] = useState([]);
     const [cities, setCities] = useState([]);
+
+    useEffect(() => {
+        if (Array.isArray(propCategories)) {
+            setCategories(propCategories);
+        }
+    }, [propCategories]);
 
     // Initial data fetch
     useEffect(() => {
         const fetchInitialData = async () => {
             try {
-                const [catRes, countRes] = await Promise.all([
-                    axios.get(`${API_URL}/api/categories/all`),
-                    axios.get(`${API_URL}/api/locations/countries`)
-                ]);
-                setCategories(catRes.data);
-                setCountries(countRes.data);
+                if (Array.isArray(propCategories)) {
+                    const countRes = await axios.get(`${API_URL}/api/locations/countries`);
+                    setCountries(countRes.data);
+                } else {
+                    const [catRes, countRes] = await Promise.all([
+                        axios.get(`${API_URL}/api/categories/all`),
+                        axios.get(`${API_URL}/api/locations/countries`)
+                    ]);
+                    setCategories(catRes.data);
+                    setCountries(countRes.data);
+                }
             } catch (err) {
                 console.error('Error fetching initial data:', err);
             }
@@ -179,7 +190,7 @@ const FilterSection = ({ filters, setFilters, onSearch, onReset }) => {
                     : [...prev.propertyTypes.filter(t => t !== 'all'), id];
             }
             if (updated.length === 0) updated = ['all'];
-            return { ...prev, propertyTypes: updated };
+            return { ...prev, propertyTypes: updated, categoryName: '' };
         });
     };
 

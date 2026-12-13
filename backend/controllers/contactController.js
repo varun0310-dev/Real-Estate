@@ -5,6 +5,7 @@ const {
     getContactUserEmail,
     getContactReplyEmail,
 } = require('../utils/emailTemplates');
+const { notifySuperadmins } = require('../utils/notificationService');
 
 /**
  * Public: Submit contact us form
@@ -27,6 +28,14 @@ exports.submitContactForm = async (req, res) => {
             replies: [],
         });
         await contact.save();
+
+        await notifySuperadmins({
+            type: 'new_contact',
+            title: 'New Contact Inquiry',
+            message: `${contact.name} (${contact.email}) submitted a contact message.`,
+            link: '/dashboard/contacts',
+            metadata: { contactId: contact._id },
+        });
 
         // Admin recipient: ensure reliableauthentication@gmail.com is always used
         const adminRecipient = (process.env.ADMIN_EMAIL && process.env.ADMIN_EMAIL !== 'admin@gmail.com')

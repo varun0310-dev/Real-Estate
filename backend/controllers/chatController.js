@@ -1,6 +1,7 @@
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const Property = require('../models/Property');
+const { createNotification, notifyChatMessage } = require('../utils/notificationService');
 
 exports.createOrGetConversation = async (req, res) => {
     try {
@@ -50,6 +51,16 @@ exports.createOrGetConversation = async (req, res) => {
                 .populate('propertyId', 'title images price address propertyType')
                 .populate('sellerId', 'name profileImage companyName email phone userType')
                 .populate('buyerId', 'name profileImage email phone userType');
+
+            await createNotification({
+                recipient: sellerId,
+                targetRole: 'seller',
+                type: 'new_inquiry',
+                title: 'New Property Inquiry',
+                message: `${req.user.name || 'A buyer'} started a conversation about "${property.title}".`,
+                link: `/dashboard/messages?conversationId=${conversation._id}`,
+                metadata: { conversationId: conversation._id, propertyId: property._id, buyerId },
+            });
         }
 
         res.status(200).json({ conversation });
@@ -180,6 +191,14 @@ exports.sendMessage = async (req, res) => {
             io.to(`user:${receiverId}`).emit('new_message', newMessage);
             io.to(`user:${senderId}`).emit('new_message', newMessage);
         }
+
+        await notifyChatMessage({
+            conversation,
+            senderId,
+            senderName: req.user.name,
+            receiverId,
+            text,
+        });
 
         res.status(201).json({ message: newMessage });
     } catch (err) {

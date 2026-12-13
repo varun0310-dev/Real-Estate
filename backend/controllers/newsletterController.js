@@ -5,6 +5,7 @@ const {
     getNewsletterWelcomeEmail,
     getNewsletterBroadcastEmail,
 } = require('../utils/emailTemplates');
+const { notifySuperadmins } = require('../utils/notificationService');
 
 const getFrontendUrl = () => process.env.FRONTEND_URL || 'http://localhost:5173';
 
@@ -64,6 +65,14 @@ exports.subscribe = async (req, res) => {
         } catch (emailErr) {
             console.error('Failed to send newsletter welcome email:', emailErr.message);
         }
+
+        await notifySuperadmins({
+            type: 'new_subscriber',
+            title: 'New Newsletter Subscriber',
+            message: `${subscriber.email} subscribed to the newsletter.`,
+            link: '/dashboard/subscribers',
+            metadata: { subscriberId: subscriber._id },
+        });
 
         return res.status(200).json({
             message: 'Thank you for subscribing! Check your inbox for confirmation.',
