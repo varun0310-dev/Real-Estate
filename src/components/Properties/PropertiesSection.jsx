@@ -166,6 +166,9 @@ const PropertiesSection = ({ filters, isFilterReady = true }) => {
             if (filters.bathrooms && filters.bathrooms !== 'any') {
                 params.bathrooms = filters.bathrooms;
             }
+            if (Array.isArray(filters.amenities) && filters.amenities.length > 0) {
+                params.amenities = filters.amenities.join(',');
+            }
             if (filters.sqftMin) params.sqftMin = filters.sqftMin;
             if (filters.sqftMax) params.sqftMax = filters.sqftMax;
             if (filters.yearMin) params.yearMin = filters.yearMin;
@@ -199,6 +202,7 @@ const PropertiesSection = ({ filters, isFilterReady = true }) => {
         filters.maxPrice,
         filters.bedrooms,
         filters.bathrooms,
+        filters.amenities,
         filters.sqftMin,
         filters.sqftMax,
         filters.yearMin,

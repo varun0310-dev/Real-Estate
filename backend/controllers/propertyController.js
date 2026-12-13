@@ -182,6 +182,20 @@ exports.getAllProperties = async (req, res) => {
             query.title = { $regex: req.query.q, $options: 'i' };
         }
 
+        // 9. Amenities (Match properties containing any or all of the selected amenity IDs)
+        const rawAmenitiesParam = req.query.amenities || req.query.amenityIds;
+        if (rawAmenitiesParam && rawAmenitiesParam !== 'all') {
+            const rawAmenityIds = rawAmenitiesParam.toString().split(',');
+            const validAmenityIds = rawAmenityIds
+                .map(id => id.trim())
+                .filter(id => mongoose.Types.ObjectId.isValid(id))
+                .map(id => new mongoose.Types.ObjectId(id));
+
+            if (validAmenityIds.length > 0) {
+                query.amenities = { $in: validAmenityIds };
+            }
+        }
+
         const total = await Property.countDocuments(query);
         const properties = await Property.find(query)
             .populate('categoryId', 'name')

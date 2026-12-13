@@ -77,6 +77,7 @@ const getSliderIndex = (maxPrice) => {
 const FilterSection = ({ filters, setFilters, onSearch, onReset, categories: propCategories }) => {
     const [localQuery, setLocalQuery] = useState(filters.query);
     const [categories, setCategories] = useState(Array.isArray(propCategories) ? propCategories : []);
+    const [amenitiesList, setAmenitiesList] = useState([]);
     const [countries, setCountries] = useState([]);
     const [states, setStates] = useState([]);
     const [cities, setCities] = useState([]);
@@ -92,15 +93,21 @@ const FilterSection = ({ filters, setFilters, onSearch, onReset, categories: pro
         const fetchInitialData = async () => {
             try {
                 if (Array.isArray(propCategories)) {
-                    const countRes = await axios.get(`${API_URL}/api/locations/countries`);
+                    const [countRes, amenRes] = await Promise.all([
+                        axios.get(`${API_URL}/api/locations/countries`),
+                        axios.get(`${API_URL}/api/amenities`)
+                    ]);
                     setCountries(countRes.data);
+                    setAmenitiesList(Array.isArray(amenRes.data) ? amenRes.data : (amenRes.data?.amenities || []));
                 } else {
-                    const [catRes, countRes] = await Promise.all([
+                    const [catRes, countRes, amenRes] = await Promise.all([
                         axios.get(`${API_URL}/api/categories/all`),
-                        axios.get(`${API_URL}/api/locations/countries`)
+                        axios.get(`${API_URL}/api/locations/countries`),
+                        axios.get(`${API_URL}/api/amenities`)
                     ]);
                     setCategories(catRes.data);
                     setCountries(countRes.data);
+                    setAmenitiesList(Array.isArray(amenRes.data) ? amenRes.data : (amenRes.data?.amenities || []));
                 }
             } catch (err) {
                 console.error('Error fetching initial data:', err);
@@ -194,6 +201,16 @@ const FilterSection = ({ filters, setFilters, onSearch, onReset, categories: pro
         });
     };
 
+    const handleAmenityChange = (id) => {
+        setFilters((prev) => {
+            const current = prev.amenities || [];
+            const updated = current.includes(id)
+                ? current.filter((item) => item !== id)
+                : [...current, id];
+            return { ...prev, amenities: updated };
+        });
+    };
+
     return (
         <div className="w-full max-w-[400px] bg-white lg:rounded-2xl p-6 shadow-lg text-sm font-medium h-full overflow-y-auto custom-scrollbar">
             <h2 className="text-xl font-bold mb-6">Listing Filter</h2>
@@ -237,7 +254,7 @@ const FilterSection = ({ filters, setFilters, onSearch, onReset, categories: pro
 
             <div className="mb-6">
                 <label className="block mb-2 font-semibold">Property Type</label>
-                <div className="flex flex-col space-y-2 max-h-[180px] overflow-y-auto pr-2 custom-scrollbar">
+                <div className="flex flex-col space-y-2 max-h-[135px] overflow-y-auto p-2.5 border border-gray-100 rounded-lg bg-gray-50/40 custom-scrollbar">
                     <label className="flex items-center gap-2 cursor-pointer">
                         <input
                             type="checkbox"
@@ -260,6 +277,43 @@ const FilterSection = ({ filters, setFilters, onSearch, onReset, categories: pro
                     ))}
                 </div>
             </div>
+
+            {amenitiesList.length > 0 && (
+                <div className="mb-6">
+                    <div className="flex items-center justify-between mb-2">
+                        <label className="font-semibold">
+                            Amenities
+                            {(filters.amenities?.length || 0) > 0 && (
+                                <span className="ml-1.5 text-xs font-bold text-[#4960B2]">
+                                    ({filters.amenities.length})
+                                </span>
+                            )}
+                        </label>
+                        {(filters.amenities?.length || 0) > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setFilters((prev) => ({ ...prev, amenities: [] }))}
+                                className="text-xs text-[#4960B2] hover:underline font-semibold cursor-pointer"
+                            >
+                                Clear
+                            </button>
+                        )}
+                    </div>
+                    <div className="flex flex-col space-y-2 max-h-[135px] overflow-y-auto p-2.5 border border-gray-100 rounded-lg bg-gray-50/40 custom-scrollbar">
+                        {amenitiesList.map((amenity) => (
+                            <label key={amenity._id} className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={(filters.amenities || []).includes(amenity._id)}
+                                    onChange={() => handleAmenityChange(amenity._id)}
+                                    className="accent-[#4960B2] cursor-pointer"
+                                />
+                                {amenity.name}
+                            </label>
+                        ))}
+                    </div>
+                </div>
+            )}
 
             <div className="mb-6">
                 <div className="flex items-center justify-between mb-1.5">

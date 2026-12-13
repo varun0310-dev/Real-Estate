@@ -11,6 +11,11 @@ const parseCategoryIdsFromUrl = (catIdParam) => {
     return ids.length > 0 ? ids : ['all'];
 };
 
+const parseIdListFromUrl = (param) => {
+    if (!param || param === 'all') return [];
+    return param.split(',').map((id) => id.trim()).filter(Boolean);
+};
+
 const resolveCategoryFilterFromUrl = (catNameParam, catIdParam, categories) => {
     if (catIdParam && catIdParam !== 'all' && catIdParam !== 'All Types') {
         return {
@@ -40,6 +45,7 @@ const PropertiesMainComp = () => {
     const urlCityId = searchParams.get('cityId') || 'all';
     const urlCategory = searchParams.get('category') || '';
     const urlCategoryId = searchParams.get('categoryId') || '';
+    const urlAmenities = searchParams.get('amenities') || '';
 
     const needsInitialCategoryLookup = Boolean(
         urlCategory && !urlCategoryId && urlCategory !== 'all' && urlCategory !== 'All Types'
@@ -55,6 +61,7 @@ const PropertiesMainComp = () => {
         status: 'all',
         propertyTypes: urlCategoryId ? parseCategoryIdsFromUrl(urlCategoryId) : ['all'],
         categoryName: '',
+        amenities: parseIdListFromUrl(urlAmenities),
         minPrice: '',
         maxPrice: '',
         bedrooms: 'any',
@@ -78,7 +85,8 @@ const PropertiesMainComp = () => {
         location: urlLocation,
         cityId: urlCityId,
         category: needsInitialCategoryLookup ? null : urlCategory,
-        categoryId: urlCategoryId
+        categoryId: urlCategoryId,
+        amenities: urlAmenities
     });
 
     // Fetch categories once so URL ?category=<name> can map directly to sidebar checkboxes & categoryId
@@ -110,6 +118,7 @@ const PropertiesMainComp = () => {
         const cid = searchParams.get('cityId') || 'all';
         const cat = searchParams.get('category') || '';
         const catId = searchParams.get('categoryId') || '';
+        const amenitiesParam = searchParams.get('amenities') || '';
 
         const needsCategoryLookup = Boolean(cat && !catId && cat !== 'all' && cat !== 'All Types');
         if (needsCategoryLookup && !categoriesLoaded) {
@@ -122,7 +131,8 @@ const PropertiesMainComp = () => {
             loc !== prev.location ||
             cid !== prev.cityId ||
             cat !== prev.category ||
-            catId !== prev.categoryId;
+            catId !== prev.categoryId ||
+            amenitiesParam !== prev.amenities;
 
         if (urlChanged || !isFilterReady) {
             const resolvedCategory = resolveCategoryFilterFromUrl(cat, catId, categories);
@@ -131,7 +141,10 @@ const PropertiesMainComp = () => {
                 location: loc,
                 cityId: cid,
                 propertyTypes: resolvedCategory.propertyTypes,
-                categoryName: resolvedCategory.categoryName
+                categoryName: resolvedCategory.categoryName,
+                amenities: amenitiesParam !== prev.amenities
+                    ? parseIdListFromUrl(amenitiesParam)
+                    : filtersRef.current.amenities
             };
             setFilters(updated);
             setActiveFilters(updated);
@@ -140,7 +153,8 @@ const PropertiesMainComp = () => {
                 location: loc,
                 cityId: cid,
                 category: cat,
-                categoryId: catId
+                categoryId: catId,
+                amenities: amenitiesParam
             };
             setIsFilterReady(true);
         }
@@ -157,6 +171,7 @@ const PropertiesMainComp = () => {
             status: 'all',
             propertyTypes: ['all'],
             categoryName: '',
+            amenities: [],
             minPrice: '',
             maxPrice: '',
             bedrooms: 'any',
@@ -174,7 +189,8 @@ const PropertiesMainComp = () => {
             location: '',
             cityId: 'all',
             category: '',
-            categoryId: ''
+            categoryId: '',
+            amenities: ''
         };
         if (searchParams.toString()) {
             setSearchParams({}, { replace: true });
